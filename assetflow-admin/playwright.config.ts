@@ -20,7 +20,7 @@ export default defineConfig({
   },
   // Serves the already-built dist/ (reuses one that is already running).
   webServer: {
-    command: 'npx vite preview --port 4173 --strictPort',
+    command: 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: true,
     timeout: 60_000,
