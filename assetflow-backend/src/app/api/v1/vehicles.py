@@ -2,8 +2,9 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from app.services.lookups import ensure_unique_unit_name
 
 from app.core.database import get_db
 from app.core.dependencies import require_permission
@@ -79,11 +80,22 @@ def create_vehicle(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("vehicles", "create")),
 ):
-    category = db.execute(select(BusinessCategory).where(BusinessCategory.code == "VEHICLES")).scalar_one_or_none()
+    category = db.execute(
+        select(BusinessCategory).where(BusinessCategory.code == payload.category)
+    ).scalar_one_or_none()
     if category is None:
-        raise HTTPException(status_code=500, detail="VEHICLES business category not seeded")
+        raise HTTPException(status_code=422, detail=f"Unknown category {payload.category}")
 
-    unit = BusinessUnit(category_id=category.id, unit_type="vehicle", name=payload.name)
+    name = payload.name.strip()
+    ensure_unique_unit_name(db, name, "vehicle")
+    if payload.plate_number:
+        clash = db.execute(
+            select(Vehicle.id).where(func.lower(Vehicle.plate_number) == payload.plate_number.strip().lower())
+        ).first()
+        if clash:
+            raise HTTPException(status_code=409, detail="A vehicle with this plate number is already registered")
+
+    unit = BusinessUnit(category_id=category.id, unit_type="vehicle", name=name)
     db.add(unit)
     db.flush()
 

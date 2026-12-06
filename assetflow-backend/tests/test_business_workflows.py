@@ -306,3 +306,31 @@ def test_list_filters_and_pagination(client, admin, vehicle_unit):
     page2 = client.get("/api/v1/revenue", headers=admin, params={"category": cat, "per_page": 2, "page": 2}).json()
     assert len(page1) == 2 and len(page2) == 1
     assert {r["id"] for r in page1}.isdisjoint({r["id"] for r in page2})
+
+
+def test_business_units_lookup_and_shop_history(client, admin):
+    units = client.get("/api/v1/business-units", headers=admin).json()
+    types = {u["unit_type"] for u in units}
+    assert {"vehicle", "property", "shop", "project"} <= types
+    vehicles_only = client.get("/api/v1/business-units", headers=admin, params={"unit_type": "vehicle"}).json()
+    assert vehicles_only and all(u["unit_type"] == "vehicle" for u in vehicles_only)
+    assert client.get("/api/v1/shop/purchases", headers=admin).status_code == 200
+    sales = client.get("/api/v1/shop/sales", headers=admin, params={"per_page": 5}).json()
+    assert len(sales) <= 5
+
+
+def test_duplicate_asset_registration_is_rejected(client, admin):
+    name = "DUP-" + uuid.uuid4().hex[:6]
+    assert client.post("/api/v1/vehicles", headers=admin, json={"name": name, "plate_number": "PL-" + name}).status_code == 201
+    assert client.post("/api/v1/vehicles", headers=admin, json={"name": name.lower()}).status_code == 409
+    assert client.post("/api/v1/vehicles", headers=admin, json={"name": name + "x", "plate_number": "pl-" + name.lower()}).status_code == 409
+    house = "H-" + uuid.uuid4().hex[:6]
+    assert client.post("/api/v1/properties", headers=admin, json={"name": house, "monthly_rent": 100}).status_code == 201
+    assert client.post("/api/v1/properties", headers=admin, json={"name": house, "monthly_rent": 100}).status_code == 409
+
+
+def test_machines_can_be_registered_in_their_own_category(client, admin):
+    r = client.post("/api/v1/vehicles", headers=admin, json={"name": "EXC-" + uuid.uuid4().hex[:6], "category": "MACHINES"})
+    assert r.status_code == 201 and r.json()["category_code"] == "MACHINES"
+    machines = client.get("/api/v1/vehicles", headers=admin, params={"category": "MACHINES"}).json()
+    assert any(m["id"] == r.json()["id"] for m in machines)

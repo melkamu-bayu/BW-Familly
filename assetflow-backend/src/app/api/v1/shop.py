@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
@@ -51,7 +51,7 @@ router = APIRouter(prefix="/shop", tags=["shop"])
 def _get_shop_unit(db: Session) -> BusinessUnit:
     unit = db.execute(select(BusinessUnit).where(BusinessUnit.unit_type == "shop")).scalar_one_or_none()
     if unit is None:
-        raise HTTPException(status_code=500, detail="Construction Materials Shop business unit not seeded")
+        raise HTTPException(status_code=404, detail="The shop has not been set up yet")
     return unit
 
 
@@ -364,6 +364,44 @@ def create_sale(
     db.commit()
     db.refresh(sale)
     return sale
+
+
+# ---------- Purchase / sale history ----------
+
+@router.get("/purchases", response_model=list[PurchaseOut])
+def list_purchases(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("shop", "read")),
+):
+    stmt = select(Purchase)
+    if date_from:
+        stmt = stmt.where(Purchase.purchase_date >= date_from)
+    if date_to:
+        stmt = stmt.where(Purchase.purchase_date <= date_to)
+    stmt = stmt.order_by(Purchase.purchase_date.desc(), Purchase.created_at.desc())
+    return db.execute(stmt.offset((page - 1) * per_page).limit(per_page)).scalars().all()
+
+
+@router.get("/sales", response_model=list[SaleOut])
+def list_sales(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("shop", "read")),
+):
+    stmt = select(Sale)
+    if date_from:
+        stmt = stmt.where(Sale.sale_date >= date_from)
+    if date_to:
+        stmt = stmt.where(Sale.sale_date <= date_to)
+    stmt = stmt.order_by(Sale.sale_date.desc(), Sale.created_at.desc())
+    return db.execute(stmt.offset((page - 1) * per_page).limit(per_page)).scalars().all()
 
 
 # ---------- Dashboard ----------

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/outbox_repository.dart';
 import '../../core/sync_service.dart';
-import '../../models/models.dart';
 import '../../state/data_providers.dart';
 
 enum TransactionKind { revenue, expense }
