@@ -42,6 +42,13 @@ app.add_middleware(
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
+    # Cloudflare Python Workers expose wrangler "vars" on the request's env
+    # binding, not in os.environ; adopt ENVIRONMENT from there once.
+    env = request.scope.get("env")
+    if env is not None:
+        configured = getattr(env, "ENVIRONMENT", None)
+        if configured and settings.ENVIRONMENT != str(configured):
+            settings.ENVIRONMENT = str(configured)
     request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
     request.state.request_id = request_id
     response = await call_next(request)

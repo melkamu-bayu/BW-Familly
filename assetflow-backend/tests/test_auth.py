@@ -140,3 +140,29 @@ def test_biometric_toggle(client, make_user):
     headers, _ = make_user("staff")
     r = client.post("/api/v1/auth/biometric", headers=headers, json={"enabled": True})
     assert r.status_code == 200 and r.json()["biometric_enabled"] is True
+
+
+def test_environment_adopted_from_worker_env_binding():
+    """On Cloudflare, vars arrive on scope['env'] (not os.environ)."""
+    from fastapi.testclient import TestClient
+    from app.core.config import settings
+    from app.main import app
+
+    class Env:
+        ENVIRONMENT = "production"
+
+    original = settings.ENVIRONMENT
+
+    async def asgi_with_env(scope, receive, send):
+        scope = {**scope, "env": Env()}
+        await app(scope, receive, send)
+
+    try:
+        settings.ENVIRONMENT = "development"
+        with TestClient(asgi_with_env) as c:
+            # The rate limiter needs the real Cloudflare runtime and answers 503
+            # here; the environment middleware runs before it.
+            c.get("/health")
+        assert settings.ENVIRONMENT == "production"
+    finally:
+        settings.ENVIRONMENT = original
