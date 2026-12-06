@@ -1,0 +1,25 @@
+name: Inspect production schema (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: assetflow-backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -q -r requirements.txt
+      - name: Inspect (READ ONLY session, structure and counts only)
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: python scripts/inspect_schema.py
