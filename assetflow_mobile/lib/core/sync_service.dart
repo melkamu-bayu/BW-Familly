@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dio/dio.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'api_client.dart';
@@ -11,78 +12,99 @@ import 'outbox_repository.dart';
 enum SyncStatus { idle, syncing, error }
 
 /// Drains the outbox against POST /sync/push whenever connectivity returns.
-/// Each push batch is capped (matches the server's SyncPushRequest max_length)
-/// and failures back off exponentially rather than hammering the API.
+///
+/// Guarantees:
+///  * only one push runs at a time (connectivity events, manual saves and
+///    retries can no longer overlap and double-send);
+///  * an item the server *rejects* (validation, permission) is parked as
+///    `rejected` and never re-sent automatically -- previously it stayed
+///    "pending", so the drain loop re-pushed it forever in a tight loop;
+///  * transient failures (offline, 5xx) back off exponentially.
 class SyncService {
   SyncService._();
   static final SyncService instance = SyncService._();
 
-  static const _batchSize = 50;
+  /// Matches the server's SyncPushRequest max_length (200); kept smaller to
+  /// bound request size on slow mobile networks.
+  static const batchSize = 50;
+  static const maxBackoffAttempts = 6;
 
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   final _statusController = StreamController<SyncStatus>.broadcast();
   Stream<SyncStatus> get statusStream => _statusController.stream;
 
+  bool _running = false;
+  Timer? _retryTimer;
+
   void start() {
     _connectivitySub ??= Connectivity().onConnectivityChanged.listen((results) {
       final isOnline = results.any((r) => r != ConnectivityResult.none);
-      if (isOnline) {
-        // Fire and forget -- UI observes statusStream for progress.
-        pushOutbox();
-      }
+      if (isOnline) pushOutbox();
     });
+    pushOutbox();
   }
 
-  void dispose() {
-    _connectivitySub?.cancel();
-    _statusController.close();
+  Future<void> stop() async {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    await _connectivitySub?.cancel();
+    _connectivitySub = null;
   }
 
+  /// Pushes pending entries. Safe to call from anywhere, any number of times.
   Future<void> pushOutbox({int attempt = 0}) async {
-    final pending = await OutboxRepository.instance.pendingEntries();
-    if (pending.isEmpty) return;
-
-    _statusController.add(SyncStatus.syncing);
-
+    if (_running) return;
+    _running = true;
+    _retryTimer?.cancel();
     try {
-      final batch = pending.take(_batchSize).toList();
+      await _drain();
+      _statusController.add(SyncStatus.idle);
+    } on DioException catch (e) {
+      _statusController.add(SyncStatus.error);
+      final status = e.response?.statusCode;
+      final transient = status == null || status >= 500 || status == 408 || status == 429;
+      if (transient && attempt < maxBackoffAttempts) {
+        final delaySeconds = min(60, pow(2, attempt).toInt());
+        _retryTimer = Timer(Duration(seconds: delaySeconds), () => pushOutbox(attempt: attempt + 1));
+      }
+    } catch (_) {
+      _statusController.add(SyncStatus.error);
+    } finally {
+      _running = false;
+    }
+  }
+
+  Future<void> _drain() async {
+    while (true) {
+      final batch = await OutboxRepository.instance.pendingEntries(limit: batchSize);
+      if (batch.isEmpty) break;
+      _statusController.add(SyncStatus.syncing);
+
       final items = batch
           .map((entry) => {
                 'entity_type': entry.entityType,
-                'client_created_at': DateTime.now().toIso8601String(),
+                // When the user recorded it, not when it happened to sync.
+                'client_created_at': entry.clientCreatedAt,
                 'payload': entry.payload,
               })
           .toList();
 
       final response = await ApiClient.instance.dio.post('/sync/push', data: {'items': items});
       final results = (response.data['results'] as List).cast<Map<String, dynamic>>();
+      final byKey = {for (final r in results) r['idempotency_key'].toString(): r};
 
-      for (var i = 0; i < batch.length; i++) {
-        final result = results[i];
-        final status = result['status'] as String;
+      for (final entry in batch) {
+        final result = byKey[entry.idempotencyKey];
+        final status = result?['status'] as String?;
         if (status == 'applied' || status == 'duplicate') {
-          await OutboxRepository.instance.markSynced(batch[i].id);
+          await OutboxRepository.instance.markSynced(entry.id);
         } else {
-          await OutboxRepository.instance.markFailed(batch[i].id, result['error']?.toString() ?? 'rejected');
+          await OutboxRepository.instance
+              .markRejected(entry.id, result?['error']?.toString() ?? 'Rejected by server');
         }
       }
-
-      await pullSince();
-
-      // More left in the outbox (batch was capped) -- keep draining.
-      final remaining = await OutboxRepository.instance.pendingCount();
-      if (remaining > 0) {
-        await pushOutbox();
-      } else {
-        _statusController.add(SyncStatus.idle);
-      }
-    } catch (e) {
-      _statusController.add(SyncStatus.error);
-      if (attempt < 5) {
-        final delaySeconds = pow(2, attempt).toInt().clamp(1, 60);
-        Timer(Duration(seconds: delaySeconds), () => pushOutbox(attempt: attempt + 1));
-      }
     }
+    await pullSince();
   }
 
   /// Pulls server-authoritative changes since the last watermark and stores
@@ -90,40 +112,36 @@ class SyncService {
   /// so device/server time drift can't cause missed records.
   Future<void> pullSince() async {
     final lastSync = await LocalDatabase.instance.getMeta('last_sync_watermark') ??
-        DateTime.now().subtract(const Duration(days: 30)).toIso8601String();
+        DateTime.now().toUtc().subtract(const Duration(days: 30)).toIso8601String();
 
     try {
       final response = await ApiClient.instance.dio.get('/sync/pull', queryParameters: {'since': lastSync});
       final data = response.data as Map<String, dynamic>;
 
       final db = await LocalDatabase.instance.database;
-      for (final row in (data['revenue'] as List).cast<Map<String, dynamic>>()) {
-        await db.insert('cached_revenue', {
-          'id': row['id'],
-          'transaction_code': row['transaction_code'],
-          'business_unit_id': row['business_unit_id'],
-          'category': row['category'],
-          'amount': row['amount'],
-          'txn_date': row['txn_date'],
-          'synced': 1,
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
-      }
-      for (final row in (data['expenses'] as List).cast<Map<String, dynamic>>()) {
-        await db.insert('cached_expense', {
-          'id': row['id'],
-          'transaction_code': row['transaction_code'],
-          'business_unit_id': row['business_unit_id'],
-          'category': row['category'],
-          'amount': row['amount'],
-          'txn_date': row['txn_date'],
-          'synced': 1,
-        }, conflictAlgorithm: ConflictAlgorithm.replace);
-      }
+      await db.transaction((txn) async {
+        for (final row in (data['revenue'] as List).cast<Map<String, dynamic>>()) {
+          await txn.insert('cached_revenue', _cacheRow(row), conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+        for (final row in (data['expenses'] as List).cast<Map<String, dynamic>>()) {
+          await txn.insert('cached_expense', _cacheRow(row), conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      });
 
       await LocalDatabase.instance.setMeta('last_sync_watermark', data['server_time'] as String);
     } catch (_) {
-      // Pull failures are non-fatal -- the push side already succeeded,
-      // and the next successful pull will catch up regardless of watermark gaps.
+      // Pull failures are non-fatal -- the push side already succeeded, and
+      // the watermark is unchanged so the next pull catches up.
     }
   }
+
+  static Map<String, Object?> _cacheRow(Map<String, dynamic> row) => {
+        'id': row['id'],
+        'transaction_code': row['transaction_code'],
+        'business_unit_id': row['business_unit_id'],
+        'category': row['category'],
+        'amount': row['amount'],
+        'txn_date': row['txn_date'],
+        'synced': 1,
+      };
 }

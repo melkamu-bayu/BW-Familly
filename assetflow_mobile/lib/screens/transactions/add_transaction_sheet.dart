@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api_client.dart';
 import '../../core/outbox_repository.dart';
 import '../../core/sync_service.dart';
 import '../../models/models.dart';
@@ -84,7 +85,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
       'txn_date': DateTime.now().toIso8601String().split('T').first,
     };
 
-    await OutboxRepository.instance.enqueue(
+    final outboxId = await OutboxRepository.instance.enqueue(
       entityType:
           widget.kind == TransactionKind.revenue ? 'revenue' : 'expense',
       payload: payload,
@@ -93,15 +94,24 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     // Push immediately when online.
     // SyncService continues retrying when connectivity returns.
     await SyncService.instance.pushOutbox();
+    final entry = await OutboxRepository.instance.byId(outboxId);
 
     if (!mounted) return;
+
+    final label = widget.kind == TransactionKind.revenue ? 'Revenue' : 'Expense';
+    if (entry?.status == 'rejected') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$label was not accepted: ${entry?.lastError ?? 'rejected by server'}')),
+      );
+      return;
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          widget.kind == TransactionKind.revenue
-              ? 'Revenue saved successfully'
-              : 'Expense saved successfully',
+          entry?.status == 'synced'
+              ? '$label saved'
+              : '$label saved on this device — it will sync when you are back online',
         ),
       ),
     );
@@ -112,7 +122,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Unable to save transaction: $e'),
+        content: Text('Unable to save transaction: ${describeApiError(e)}'),
       ),
     );
   } finally {

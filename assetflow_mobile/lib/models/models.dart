@@ -6,6 +6,10 @@ class CurrentUser {
   final bool biometricEnabled;
   final bool pinIsSet;
 
+  /// 'resource:action' strings from /auth/me, or ['*'] for super_admin.
+  /// Used only to decide what to *show*; the server enforces every check.
+  final List<String> permissions;
+
   CurrentUser({
     required this.id,
     required this.email,
@@ -13,7 +17,11 @@ class CurrentUser {
     required this.role,
     this.biometricEnabled = false,
     this.pinIsSet = false,
+    this.permissions = const [],
   });
+
+  bool can(String resource, String action) =>
+      permissions.contains('*') || permissions.contains('$resource:$action');
 
   factory CurrentUser.fromJson(Map<String, dynamic> json) => CurrentUser(
         id: json['id'] as String,
@@ -22,7 +30,18 @@ class CurrentUser {
         role: json['role'] as String,
         biometricEnabled: json['biometric_enabled'] as bool? ?? false,
         pinIsSet: json['pin_is_set'] as bool? ?? false,
+        permissions: (json['permissions'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'email': email,
+        'full_name': fullName,
+        'role': role,
+        'biometric_enabled': biometricEnabled,
+        'pin_is_set': pinIsSet,
+        'permissions': permissions,
+      };
 }
 
 class DashboardSummary {

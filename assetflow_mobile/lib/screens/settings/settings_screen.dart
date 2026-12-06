@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api_client.dart';
-import '../../core/outbox_repository.dart';
 import '../../core/theme.dart';
+import '../../core/validation/validators.dart';
 import '../../state/auth_provider.dart';
 import '../../state/lock_provider.dart';
 import '../../widgets/app_back_button.dart';
+import '../../widgets/sync_status_tile.dart';
+import 'change_password_dialog.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -30,7 +32,11 @@ class SettingsScreen extends ConsumerWidget {
           ElevatedButton(
             onPressed: () async {
               final pin = pinController.text;
-              if (pin.length < 4) return;
+              final problem = Validators.pin(pin);
+              if (problem != null) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+                return;
+              }
               try {
                 await ApiClient.instance.dio.post('/auth/pin/set', data: {'pin': pin});
                 await ref.read(authProvider.notifier).refreshUser();
@@ -132,17 +138,12 @@ class SettingsScreen extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: Text('SECURITY', style: TextStyle(fontSize: 12, color: Colors.black45, letterSpacing: 0.5)),
           ),
-          FutureBuilder<int>(
-            future: OutboxRepository.instance.pendingCount(),
-            builder: (context, snapshot) => ListTile(
-              leading: const Icon(Icons.sync_outlined),
-              title: const Text('Sync status'),
-              subtitle: Text(
-                (snapshot.data ?? 0) == 0
-                    ? 'All transactions synced'
-                    : '${snapshot.data} transaction(s) waiting to sync',
-              ),
-            ),
+          const SyncStatusTile(),
+          ListTile(
+            leading: const Icon(Icons.password_outlined),
+            title: const Text('Change password'),
+            subtitle: const Text('Signs you out on other devices'),
+            onTap: () => showChangePasswordDialog(context, ref),
           ),
           ListTile(
             leading: const Icon(Icons.pin_outlined),
