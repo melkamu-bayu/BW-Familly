@@ -1,21 +1,24 @@
 import uuid
 from datetime import date
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
 class VehicleCreate(BaseModel):
-    name: str  # becomes the business_unit name
+    name: str = Field(min_length=1, max_length=150)  # becomes the business_unit name
+    category: Literal["VEHICLES", "MACHINES"] = "VEHICLES"
     plate_number: str | None = None
     vehicle_type: str | None = None
     manufacturer: str | None = None
     model: str | None = None
-    year: int | None = None
+    year: int | None = Field(default=None, ge=1950, le=2100)
     purchase_date: date | None = None
     purchase_price: float | None = None
     current_value: float | None = None
     driver_name: str | None = None
-    mileage: float = 0
+    mileage: float = Field(default=0, ge=0)
     operating_hours: float | None = None
     status: str = "active"
     insurance_expiry: date | None = None

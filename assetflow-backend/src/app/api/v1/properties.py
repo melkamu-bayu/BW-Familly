@@ -21,7 +21,7 @@ from app.schemas.property import (
     PropertyDashboard,
 )
 from app.services.audit_service import log_action
-from app.services.lookups import require_account
+from app.services.lookups import ensure_unique_unit_name, require_account
 from app.services.financial_calculator import total_expense, outstanding_rent
 
 router = APIRouter(prefix="/properties", tags=["properties"])
@@ -63,7 +63,8 @@ def create_property(
     if category is None:
         raise HTTPException(status_code=500, detail="RENTAL_HOUSES business category not seeded")
 
-    unit = BusinessUnit(category_id=category.id, unit_type="property", name=payload.name)
+    ensure_unique_unit_name(db, payload.name, "property")
+    unit = BusinessUnit(category_id=category.id, unit_type="property", name=payload.name.strip())
     db.add(unit)
     db.flush()
 

@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -10,13 +11,13 @@ class SyncRevenueItem(BaseModel):
     business_unit_id: uuid.UUID
     account_id: uuid.UUID
     customer_id: uuid.UUID | None = None
-    category: str
+    category: str = Field(min_length=1, max_length=60)
     description: str | None = None
-    amount: float = Field(gt=0)
-    currency: str = "ETB"
-    payment_method: str | None = None
-    payment_status: str = "received"
-    reference_number: str | None = None
+    amount: Decimal = Field(gt=0, max_digits=16, decimal_places=2)
+    currency: str = Field(default="ETB", max_length=10)
+    payment_method: str | None = Field(default=None, max_length=30)
+    payment_status: str = Field(default="received", max_length=20)
+    reference_number: str | None = Field(default=None, max_length=60)
     txn_date: date
 
 
@@ -25,13 +26,13 @@ class SyncExpenseItem(BaseModel):
     business_unit_id: uuid.UUID
     account_id: uuid.UUID
     supplier_id: uuid.UUID | None = None
-    category: str
+    category: str = Field(min_length=1, max_length=60)
     description: str | None = None
-    amount: float = Field(gt=0)
-    currency: str = "ETB"
-    payment_method: str | None = None
-    payment_status: str = "paid"
-    invoice_number: str | None = None
+    amount: Decimal = Field(gt=0, max_digits=16, decimal_places=2)
+    currency: str = Field(default="ETB", max_length=10)
+    payment_method: str | None = Field(default=None, max_length=30)
+    payment_status: str = Field(default="paid", max_length=20)
+    invoice_number: str | None = Field(default=None, max_length=60)
     txn_date: date
 
 

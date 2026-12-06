@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import String, Numeric, ForeignKey, Date, DateTime, func
+from sqlalchemy import String, Numeric, ForeignKey, Date, DateTime, func, Index
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -112,6 +112,7 @@ class InventoryTransaction(Base, UUIDPKMixin):
     """Append-only stock ledger. current_quantity on Product is a cached
     projection of this ledger and must only ever be mutated alongside a new row here."""
     __tablename__ = "inventory_transactions"
+    __table_args__ = (Index("idx_inventory_product", "product_id"),)
 
     product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id"), nullable=False)
     txn_type: Mapped[str] = mapped_column(String(20), nullable=False)  # purchase, sale, adjustment

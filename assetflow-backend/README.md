@@ -25,7 +25,7 @@ docker compose exec api python -m app.seed
 
 API is now live at `http://localhost:8000`. Interactive docs: `http://localhost:8000/docs`.
 
-Seeded login: `admin@assetflow.app` / `ChangeMe123!` — **change this immediately**, it's a dev-only default.
+Seeded login (development only): `admin@assetflow.app` / `ChangeMe123!`. With `ENVIRONMENT=production` the seed requires `SEED_ADMIN_PASSWORD` instead. Deployment: see `../docs/DEPLOYMENT_GUIDE.md` (Cloudflare Workers + Neon).
 
 ## Quick start (local, no Docker)
 
@@ -33,11 +33,13 @@ Requires a running PostgreSQL instance.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env   # edit DATABASE_URL to point at your Postgres
+export PYTHONPATH=src
 alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload
+pytest                 # uses TEST_DATABASE_URL (a disposable database)
 ```
 
 ## What's implemented
@@ -65,7 +67,6 @@ All domain writes still go through the same idempotency-key + audit-log + centra
 
 ## What's next (not yet built)
 
-- Mobile app (Flutter) — none of this backend has a client yet. This was the full backend roadmap (Phases 0–6).
 - Push notification *delivery* (FCM/APNs) — `/notifications` currently stores in-app notifications only; wiring a push provider is a thin layer on top of `notification_rules.py`.
 - Multi-project support: the data model already supports many projects; `/projects/gold-mining` currently resolves the single seeded project directly rather than taking a `{project_id}` path parameter.
 - `sync/push` currently covers revenue and expense only; sales/purchases/rent-collection are not yet offline-queueable.

@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import String, Numeric, ForeignKey, Date, DateTime, func, CheckConstraint, Text
+from sqlalchemy import String, Numeric, ForeignKey, Date, DateTime, func, CheckConstraint, Text, Index
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,7 +23,11 @@ class Account(Base, UUIDPKMixin):
 
 class RevenueTransaction(Base, UUIDPKMixin, SoftDeleteMixin):
     __tablename__ = "revenue_transactions"
-    __table_args__ = (CheckConstraint("amount >= 0", name="ck_revenue_amount_nonneg"),)
+    __table_args__ = (
+        CheckConstraint("amount >= 0", name="ck_revenue_amount_nonneg"),
+        Index("idx_revenue_unit_date", "business_unit_id", "txn_date"),
+        Index("idx_revenue_created_at", "created_at"),
+    )
 
     transaction_code: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)  # REV-2026-000001
     business_unit_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("business_units.id"), nullable=False)
@@ -44,7 +48,11 @@ class RevenueTransaction(Base, UUIDPKMixin, SoftDeleteMixin):
 
 class ExpenseTransaction(Base, UUIDPKMixin, SoftDeleteMixin):
     __tablename__ = "expense_transactions"
-    __table_args__ = (CheckConstraint("amount >= 0", name="ck_expense_amount_nonneg"),)
+    __table_args__ = (
+        CheckConstraint("amount >= 0", name="ck_expense_amount_nonneg"),
+        Index("idx_expense_unit_date", "business_unit_id", "txn_date"),
+        Index("idx_expense_created_at", "created_at"),
+    )
 
     transaction_code: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)  # EXP-2026-000001
     business_unit_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("business_units.id"), nullable=False)
@@ -90,6 +98,7 @@ class AccountTransfer(Base, UUIDPKMixin):
 
 class RentalTransaction(Base, UUIDPKMixin):
     __tablename__ = "rental_transactions"
+    __table_args__ = (Index("idx_rental_property_period", "property_id", "period_month"),)
 
     property_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("properties.id"), nullable=False)
     tenant_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id"))
@@ -118,3 +127,4 @@ class ProjectTransaction(Base, UUIDPKMixin):
     amount: Mapped[float] = mapped_column(Numeric(16, 2), nullable=False)
     txn_date: Mapped[date] = mapped_column(Date, nullable=False)
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    idempotency_key: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), unique=True)

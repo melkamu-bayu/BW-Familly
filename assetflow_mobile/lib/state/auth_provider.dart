@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 
@@ -23,6 +25,7 @@ class AuthState {
   /// real enforcement point (require_permission on every endpoint).
   bool get canManageAssets => user?.role == 'super_admin' || user?.role == 'manager';
   bool get canRecordTransactions =>
+      (user?.can('revenue', 'create') ?? false) || (user?.can('expense', 'create') ?? false) ||
       const ['super_admin', 'manager', 'accountant', 'staff'].contains(user?.role);
   bool get isViewer => user?.role == 'viewer';
   bool get isAdmin => user?.role == 'super_admin';
@@ -30,7 +33,20 @@ class AuthState {
 
 class AuthNotifier extends StateNotifier<AuthState> {
   AuthNotifier() : super(const AuthState.unknown()) {
+    _expiredSub = ApiClient.instance.sessionExpired.listen((_) {
+      if (state.status == AuthStatus.authenticated) {
+        state = const AuthState.unauthenticated();
+      }
+    });
     _restoreSession();
+  }
+
+  StreamSubscription<void>? _expiredSub;
+
+  @override
+  void dispose() {
+    _expiredSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _restoreSession() async {
@@ -41,8 +57,23 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
     try {
       final response = await ApiClient.instance.dio.get('/auth/me');
-      state = AuthState.authenticated(CurrentUser.fromJson(response.data as Map<String, dynamic>));
+      final json = response.data as Map<String, dynamic>;
+      await TokenStorage.instance.saveCachedUser(json);
+      state = AuthState.authenticated(CurrentUser.fromJson(json));
       SyncService.instance.start();
+    } on DioException catch (e) {
+      // Only a rejected session means "sign in again". Being offline (or the
+      // server being briefly down) must not log the user out: open with the
+      // last known profile and let the outbox queue work until we reconnect.
+      final rejected = e.error is SessionExpiredException || e.response?.statusCode == 401;
+      final cached = rejected ? null : await TokenStorage.instance.getCachedUser();
+      if (cached != null) {
+        state = AuthState.authenticated(CurrentUser.fromJson(cached));
+        SyncService.instance.start();
+      } else {
+        await TokenStorage.instance.clear();
+        state = const AuthState.unauthenticated();
+      }
     } catch (_) {
       await TokenStorage.instance.clear();
       state = const AuthState.unauthenticated();
@@ -62,13 +93,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
 
       final meResponse = await ApiClient.instance.dio.get('/auth/me');
-      state = AuthState.authenticated(CurrentUser.fromJson(meResponse.data as Map<String, dynamic>));
+      final json = meResponse.data as Map<String, dynamic>;
+      await TokenStorage.instance.saveCachedUser(json);
+      state = AuthState.authenticated(CurrentUser.fromJson(json));
       SyncService.instance.start();
       return null; // no error
     } on DioException catch (e) {
-      if (e.response?.statusCode == 401) return 'Incorrect email or password.';
-      if (e.response?.statusCode == 403) return 'Your account is not allowed to sign in.';
-      if (e.response?.statusCode == 404) return 'Authentication service was not found.';
+      final status = e.response?.statusCode;
+      if (status == 401) return 'Incorrect email or password.';
+      if (status == 429) return 'Too many failed attempts. Please wait a few minutes and try again.';
+      if (status == 403) return 'Your account is not allowed to sign in.';
+      if (status == 404) return 'Authentication service was not found.';
+      if (status != null && status >= 500) return 'The AssetFlow server had a problem. Please try again shortly.';
       return 'Unable to reach AssetFlow server. Please try again.';
     } catch (_) {
       return 'Unable to sign in. Please try again.';
@@ -85,7 +121,22 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
     }
     await TokenStorage.instance.clear();
+    await SyncService.instance.stop();
     state = const AuthState.unauthenticated();
+  }
+
+  /// Changes the password; the server signs out every other session.
+  /// Returns null on success or a user-facing error message.
+  Future<String?> changePassword(String currentPassword, String newPassword) async {
+    try {
+      await ApiClient.instance.dio.post('/auth/change-password', data: {
+        'current_password': currentPassword,
+        'new_password': newPassword,
+      });
+      return null;
+    } catch (e) {
+      return describeApiError(e, fallback: 'Could not change the password.');
+    }
   }
 
   /// Re-fetches /auth/me and updates state -- call after anything that
@@ -95,7 +146,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (state.status != AuthStatus.authenticated) return;
     try {
       final response = await ApiClient.instance.dio.get('/auth/me');
-      state = AuthState.authenticated(CurrentUser.fromJson(response.data as Map<String, dynamic>));
+      final json = response.data as Map<String, dynamic>;
+      await TokenStorage.instance.saveCachedUser(json);
+      state = AuthState.authenticated(CurrentUser.fromJson(json));
     } catch (_) {
       // Leave state as-is; the next natural request will surface any real auth problem.
     }

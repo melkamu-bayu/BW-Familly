@@ -1,0 +1,197 @@
+/**
+ * Thin, typed client for the AssetFlow API.
+ *
+ * - Access token lives in memory; the refresh token in sessionStorage
+ *   (cleared when the tab closes).
+ * - Concurrent 401s share ONE refresh call: the API rotates refresh tokens,
+ *   so parallel refreshes would look like token theft and revoke every session.
+ */
+
+export const API_BASE_URL: string =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
+  'https://assetflow-api.melkamubayu2.workers.dev/api/v1';
+
+const REFRESH_KEY = 'assetflow.refresh';
+
+export class ApiError extends Error {
+  status: number;
+  details: unknown;
+  constructor(status: number, message: string, details?: unknown) {
+    super(message);
+    this.status = status;
+    this.details = details;
+  }
+}
+
+let accessToken: string | null = null;
+let refreshInFlight: Promise<boolean> | null = null;
+const sessionListeners = new Set<() => void>();
+
+export const tokens = {
+  get access() {
+    return accessToken;
+  },
+  get refresh() {
+    try {
+      return sessionStorage.getItem(REFRESH_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set(access: string, refresh: string) {
+    accessToken = access;
+    try {
+      sessionStorage.setItem(REFRESH_KEY, refresh);
+    } catch {
+      /* storage unavailable: session lasts until reload */
+    }
+  },
+  clear() {
+    accessToken = null;
+    try {
+      sessionStorage.removeItem(REFRESH_KEY);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
+/** Called when the session can no longer be refreshed (user must sign in). */
+export function onSessionExpired(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => sessionListeners.delete(listener);
+}
+
+function messageFrom(body: unknown, status: number): string {
+  if (body && typeof body === 'object') {
+    const b = body as Record<string, unknown>;
+    if (typeof b.error === 'string' && b.error !== 'Validation failed') return b.error;
+    if (Array.isArray(b.detail) && b.detail.length) {
+      const first = b.detail[0] as { loc?: unknown[]; msg?: string };
+      const field = Array.isArray(first.loc) ? first.loc[first.loc.length - 1] : undefined;
+      return field ? `${String(field).replace(/_/g, ' ')}: ${first.msg}` : first.msg ?? 'Validation failed';
+    }
+    if (typeof b.detail === 'string') return b.detail;
+  }
+  if (status === 0) return 'Cannot reach the AssetFlow server. Check your connection.';
+  if (status === 403) return 'You do not have permission to do this.';
+  if (status === 404) return 'Not found.';
+  if (status >= 500) return 'The server had a problem. Please try again.';
+  return `Request failed (${status})`;
+}
+
+async function doRefresh(): Promise<boolean> {
+  const refresh = tokens.refresh;
+  if (!refresh) return false;
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refresh }),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { access_token: string; refresh_token: string };
+    tokens.set(data.access_token, data.refresh_token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function refreshSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = doRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+type Query = Record<string, string | number | boolean | null | undefined>;
+
+export function buildUrl(path: string, query?: Query): string {
+  const url = new URL(`${API_BASE_URL}${path}`);
+  if (query) {
+    for (const [k, v] of Object.entries(query)) {
+      if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
+    }
+  }
+  return url.toString();
+}
+
+interface RequestOptions {
+  method?: string;
+  body?: unknown;
+  query?: Query;
+  raw?: boolean;
+  auth?: boolean;
+}
+
+export async function request<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, query, raw = false, auth = true } = opts;
+
+  const send = async (): Promise<Response> => {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
+    if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    return fetch(buildUrl(path, query), {
+      method,
+      headers,
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+    });
+  };
+
+  let res: Response;
+  try {
+    res = await send();
+    if (res.status === 401 && auth) {
+      if (await refreshSession()) {
+        res = await send();
+      } else {
+        tokens.clear();
+        sessionListeners.forEach((l) => l());
+      }
+    }
+  } catch {
+    throw new ApiError(0, messageFrom(null, 0));
+  }
+
+  if (!res.ok) {
+    let parsed: unknown = null;
+    try {
+      parsed = await res.json();
+    } catch {
+      /* non-JSON */
+    }
+    throw new ApiError(res.status, messageFrom(parsed, res.status), parsed);
+  }
+  if (raw) return res as unknown as T;
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export const api = {
+  get: <T>(path: string, query?: Query) => request<T>(path, { query }),
+  post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
+  patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
+  del: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
+};
+
+/** Downloads an authenticated file (report export, backup). */
+export async function download(path: string, query: Query, fallbackName: string): Promise<void> {
+  const res = await request<Response>(path, { query, raw: true });
+  const blob = await res.blob();
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = match?.[1] ?? fallbackName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID();
+}

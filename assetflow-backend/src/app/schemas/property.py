@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 
 class PropertyCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=150)
     address: str | None = None
     property_type: str | None = None
     rooms: int | None = None
@@ -39,7 +39,7 @@ class PropertyOut(BaseModel):
 
 
 class TenantCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=150)
     phone: str | None = None
     contract_start: date | None = None
     contract_end: date | None = None

@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,13 +17,14 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 @router.get("", response_model=list[NotificationOut])
 def list_notifications(
     unread_only: bool = False,
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     stmt = select(Notification).where(Notification.user_id == current_user.id)
     if unread_only:
         stmt = stmt.where(Notification.is_read.is_(False))
-    stmt = stmt.order_by(Notification.created_at.desc())
+    stmt = stmt.order_by(Notification.created_at.desc()).limit(limit)
     return db.execute(stmt).scalars().all()
 
 
@@ -45,7 +46,7 @@ def mark_read(
 @router.post("/generate", response_model=NotificationGenerateResult)
 def generate_notifications(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("reports", "read")),
+    current_user: User = Depends(require_permission("notifications", "generate")),
 ):
     """
     Runs every notification rule now (rent due/overdue, vehicle maintenance

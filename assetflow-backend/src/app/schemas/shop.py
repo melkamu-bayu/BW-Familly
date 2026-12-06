@@ -5,14 +5,14 @@ from pydantic import BaseModel, Field
 
 
 class ProductCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=150)
     sku: str | None = None
     barcode: str | None = None
     category_id: uuid.UUID | None = None
     unit: str  # piece, bag, ton, kg, meter, cubic_meter, liter, box
     purchase_price: float = Field(ge=0)
     selling_price: float = Field(ge=0)
-    min_stock_level: float = 0
+    min_stock_level: float = Field(default=0, ge=0)
     warehouse_location: str | None = None
 
 
@@ -43,7 +43,7 @@ class ProductOut(BaseModel):
 
 
 class SupplierCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=150)
     phone: str | None = None
     email: str | None = None
     address: str | None = None
@@ -60,11 +60,11 @@ class SupplierOut(BaseModel):
 
 
 class CustomerCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=150)
     phone: str | None = None
     email: str | None = None
     address: str | None = None
-    credit_limit: float = 0
+    credit_limit: float = Field(default=0, ge=0)
 
 
 class CustomerOut(BaseModel):
@@ -85,18 +85,18 @@ class PurchaseItemIn(BaseModel):
 
 
 class PurchaseCreate(BaseModel):
-    invoice_number: str
+    invoice_number: str = Field(min_length=1, max_length=60)
     supplier_id: uuid.UUID | None = None
     account_id: uuid.UUID  # account the purchase is paid from (if paid now)
     items: list[PurchaseItemIn] = Field(min_length=1)
-    payment_status: str = "pending"  # paid, partial, pending
+    payment_status: str = Field(default="pending", pattern="^(paid|partial|pending)$")
     purchase_date: date
     idempotency_key: uuid.UUID
 
 
 class PurchaseOut(BaseModel):
     id: uuid.UUID
-    invoice_number: str
+    invoice_number: str = Field(min_length=1, max_length=60)
     supplier_id: uuid.UUID | None
     total_cost: float
     payment_status: str
@@ -112,20 +112,20 @@ class SaleItemIn(BaseModel):
 
 
 class SaleCreate(BaseModel):
-    invoice_number: str
+    invoice_number: str = Field(min_length=1, max_length=60)
     customer_id: uuid.UUID | None = None
     account_id: uuid.UUID  # account the sale proceeds land in
     items: list[SaleItemIn] = Field(min_length=1)
     discount: float = Field(default=0, ge=0)
     payment_method: str | None = None
-    payment_status: str = "paid"
+    payment_status: str = Field(default="paid", pattern="^(paid|partial|pending)$")
     sale_date: date
     idempotency_key: uuid.UUID
 
 
 class SaleOut(BaseModel):
     id: uuid.UUID
-    invoice_number: str
+    invoice_number: str = Field(min_length=1, max_length=60)
     customer_id: uuid.UUID | None
     total_amount: float
     discount: float

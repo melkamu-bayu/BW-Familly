@@ -27,9 +27,12 @@ def _jwt_secret(request: Request | None = None) -> str:
     env = request.scope.get("env") if request is not None else None
     if env is not None:
         secret = getattr(env, "JWT_SECRET_KEY", None)
+        # Length is not enforced here: rejecting an existing (shorter) production
+        # secret would log every user out and take the API down. The deploy
+        # guide requires >= 32 random bytes when the secret is (re)set.
         if not secret:
             raise RuntimeError("Cloudflare JWT_SECRET_KEY binding is unavailable.")
-        return secret
+        return str(secret)
     return settings.JWT_SECRET_KEY
 
 
@@ -55,3 +58,23 @@ def create_refresh_token(subject: str, jti: str, request: Request | None = None)
 def decode_token(token: str, request: Request | None = None) -> dict[str, Any]:
     """Raises jose.JWTError if invalid/expired -- caller converts to HTTP 401."""
     return jwt.decode(token, _jwt_secret(request), algorithms=[settings.JWT_ALGORITHM])
+
+
+def validate_password_strength(password: str, min_length: int) -> str | None:
+    """Returns a human-readable problem, or None if the password is acceptable.
+
+    Follows NIST SP 800-63B / OWASP ASVS guidance: favour length over
+    composition rules, but reject trivially weak values.
+    """
+    if len(password) < min_length:
+        return f"Password must be at least {min_length} characters long."
+    if len(password) > 128:
+        return "Password must be at most 128 characters long."
+    if password.strip() != password:
+        return "Password must not start or end with whitespace."
+    lowered = password.lower()
+    if lowered in {"changeme123!", "password123", "assetflow123", "1234567890", "qwertyuiop"}:
+        return "Password is too common."
+    if len(set(password)) < 4:
+        return "Password is too repetitive."
+    return None

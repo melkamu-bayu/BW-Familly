@@ -1,28 +1,45 @@
-# BW-Familly / AssetFlow
+# AssetFlow (BW-Familly)
 
-Two projects, meant to be deployed and run together:
+Business, revenue and expense management for a family business portfolio — vehicles, heavy machines, rental houses, a construction-materials shop and a gold-mining project — with one shared ledger.
 
-- **`assetflow-backend/`** — FastAPI + PostgreSQL API. See its README for
-  local Docker setup, or deploy it to [Render](https://render.com) using the
-  included `render.yaml` Blueprint (New + → Blueprint → point at this repo).
-- **`assetflow_mobile/`** — Flutter client. See its README and `CLAUDE.md`
-  for build instructions. Needs `API_BASE_URL` pointed at wherever the
-  backend is running (local Docker, or the Render URL once deployed).
+| Component | Folder | Stack | Production |
+|---|---|---|---|
+| API | `assetflow-backend/` | FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL | Cloudflare Python Worker → Hyperdrive → Neon: `https://assetflow-api.melkamubayu2.workers.dev` |
+| Mobile app | `assetflow_mobile/` | Flutter · Riverpod · Dio · SQLite outbox | APK/AAB from GitHub Actions (*Mobile CI*) |
+| Admin web | `assetflow-admin/` | React 18 · TypeScript · Vite · TanStack Query | Cloudflare Pages (`assetflow-admin`) via *Deploy admin web* |
 
-## Quick start
+## Documentation
 
-1. Deploy `assetflow-backend/` (Render Blueprint, or `docker compose up`
-   locally — see `assetflow-backend/README.md`).
-2. Run migrations + seed data against it (`alembic upgrade head` then
-   `python -m app.seed`).
-3. Build the mobile app against that backend's URL:
-   ```bash
-   cd assetflow_mobile
-   flutter create .
-   flutter pub get
-   flutter analyze
-   ./scripts/build_android.sh   # or set API_BASE_URL and run manually
-   ```
+- [Architecture](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE_SCHEMA.md) · [API](docs/API_DOCUMENTATION.md)
+- [Deployment guide](docs/DEPLOYMENT_GUIDE.md) · [Testing report](docs/TESTING_REPORT.md) · [Security report](docs/SECURITY_REPORT.md) · [Changelog](CHANGELOG.md)
 
-Seeded login once the backend is up: `admin@assetflow.local` / `ChangeMe123!`
-— change this before using the app for anything real.
+## Quick start (local)
+
+```bash
+# API + Postgres + Redis (migrates and seeds automatically)
+cd assetflow-backend && docker compose up --build          # http://localhost:8000/docs
+
+# Admin web
+cd assetflow-admin && npm ci
+VITE_API_BASE_URL=http://localhost:8000/api/v1 npm run dev  # http://localhost:5173
+
+# Mobile (Android emulator)
+cd assetflow_mobile && flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
+
+Local development login: `admin@assetflow.app` / `ChangeMe123!` (development only — production refuses to seed this password; change it if your production admin still uses it).
+
+## Tests
+
+```bash
+cd assetflow-backend && pip install -r requirements-dev.txt && pytest          # needs Postgres (TEST_DATABASE_URL)
+cd assetflow-admin && npm test && npx playwright test                           # E2E needs the API on :8000
+cd assetflow_mobile && flutter analyze && flutter test
+```
+
+CI runs all of these on every pull request (`.github/workflows/`).
+
+## Deploying
+
+Merge to `master` with green CI, then run *Deploy backend* (applies Neon migrations first, then the Worker) and *Deploy admin web* from the Actions tab. Required secrets and the full checklist, including rollback, are in the [deployment guide](docs/DEPLOYMENT_GUIDE.md).

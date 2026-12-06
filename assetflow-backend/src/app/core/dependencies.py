@@ -37,6 +37,32 @@ def get_current_user(
     return user
 
 
+def is_super_admin(db: Session, user: User) -> bool:
+    role = db.get(Role, user.role_id)
+    return bool(role and role.name == "super_admin")
+
+
+def has_permission(db: Session, user: User, resource: str, action: str) -> bool:
+    if is_super_admin(db, user):
+        return True
+    stmt = select(Permission.id).where(
+        Permission.role_id == user.role_id,
+        Permission.resource == resource,
+        Permission.action == action,
+    )
+    return db.execute(stmt).first() is not None
+
+
+def user_permission_strings(db: Session, user: User) -> list[str]:
+    """'resource:action' strings for UI gating; ['*'] for super_admin."""
+    if is_super_admin(db, user):
+        return ["*"]
+    rows = db.execute(
+        select(Permission.resource, Permission.action).where(Permission.role_id == user.role_id)
+    ).all()
+    return sorted(f"{r}:{a}" for r, a in rows)
+
+
 def require_permission(resource: str, action: str):
     """
     Usage: Depends(require_permission("revenue", "create"))
@@ -49,18 +75,7 @@ def require_permission(resource: str, action: str):
         current_user: User = Depends(get_current_user),
         db: Session = Depends(get_db),
     ) -> User:
-        # super_admin bypasses granular checks
-        role = db.get(Role, current_user.role_id)
-        if role and role.name == "super_admin":
-            return current_user
-
-        stmt = select(Permission).where(
-            Permission.role_id == current_user.role_id,
-            Permission.resource == resource,
-            Permission.action == action,
-        )
-        permission = db.execute(stmt).scalar_one_or_none()
-        if permission is None:
+        if not has_permission(db, current_user, resource, action):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Not permitted: {action} on {resource}",

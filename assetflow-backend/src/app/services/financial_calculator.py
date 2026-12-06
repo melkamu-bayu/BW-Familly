@@ -148,7 +148,13 @@ def recompute_account_balance(db: Session, account_id: uuid.UUID) -> float:
     """
     from app.models.financial import AccountTransfer
 
-    account = db.get(Account, account_id)
+    # Sessions run with autoflush=False, so pending changes (e.g. a soft
+    # delete that just set deleted_at) must be flushed before the SUM
+    # queries below, otherwise they are computed from stale rows.
+    db.flush()
+    # Serialize balance recomputation per account so concurrent writers
+    # cannot overwrite each other's result with a stale total.
+    account = db.execute(select(Account).where(Account.id == account_id).with_for_update()).scalar_one_or_none()
     if account is None:
         raise ValueError(f"Account {account_id} not found")
 

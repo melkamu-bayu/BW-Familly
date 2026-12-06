@@ -1,7 +1,7 @@
 name: assetflow_mobile
 description: AssetFlow - Real-Time Business, Revenue & Expense Management System
 publish_to: "none"
-version: 0.1.0
+version: 1.1.0+2
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -47,6 +47,9 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  # In-memory SQLite for unit-testing the offline outbox without a device.
+  sqflite_common_ffi: ^2.3.4
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true

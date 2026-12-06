@@ -1,11 +1,11 @@
 import uuid
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=128)
 
 
 class TokenResponse(BaseModel):
@@ -15,7 +15,12 @@ class TokenResponse(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: str = Field(min_length=1, max_length=2048)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=1, max_length=128)
 
 
 class CurrentUser(BaseModel):
@@ -25,5 +30,6 @@ class CurrentUser(BaseModel):
     role: str
     biometric_enabled: bool = False
     pin_is_set: bool = False
+    permissions: list[str] = []
 
     model_config = {"from_attributes": True}

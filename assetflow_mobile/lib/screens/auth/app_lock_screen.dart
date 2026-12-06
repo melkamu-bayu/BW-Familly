@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
@@ -60,8 +61,14 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
     try {
       await ApiClient.instance.dio.post('/auth/pin/verify', data: {'pin': _pinController.text});
       widget.onUnlocked();
-    } catch (e) {
-      setState(() => _error = 'Incorrect PIN');
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (!mounted) return;
+      setState(() => _error = status == 401
+          ? 'Incorrect PIN'
+          : status == 429
+              ? 'Too many incorrect attempts. Sign out and sign in with your password.'
+              : describeApiError(e, fallback: 'Could not verify PIN'));
     } finally {
       if (mounted) setState(() => _verifying = false);
     }

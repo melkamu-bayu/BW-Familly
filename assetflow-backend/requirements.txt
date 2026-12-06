@@ -1,0 +1,18 @@
+# Runtime dependencies for Docker / local (non-Workers) deployments.
+# Cloudflare Workers uses pyproject.toml (pg8000 driver via Hyperdrive).
+fastapi==0.115.0
+sqlalchemy==2.0.51
+psycopg2-binary==2.9.10
+pg8000==1.31.2
+pydantic==2.14.2
+pydantic-settings==2.5.2
+python-jose==3.3.0
+passlib[argon2]==1.7.4
+python-multipart==0.0.9
+email-validator==2.2.0
+python-dotenv==1.0.1
+openpyxl==3.1.5
+reportlab==4.2.5
+alembic==1.14.0
+uvicorn[standard]==0.32.0
+redis==5.2.0

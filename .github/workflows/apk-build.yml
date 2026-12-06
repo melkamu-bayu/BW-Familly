@@ -1,400 +1,112 @@
-name: Build AssetFlow APK
+name: Mobile CI (analyze, test, build APK/AAB)
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - master
+    branches: [master]
+    paths: ["assetflow_mobile/**", ".github/workflows/apk-build.yml"]
+  pull_request:
+    paths: ["assetflow_mobile/**", ".github/workflows/apk-build.yml"]
 
 permissions:
   contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: "3.35.7"
   API_BASE_URL: "https://assetflow-api.melkamubayu2.workers.dev/api/v1"
 
 jobs:
-  build-apk:
-    name: Build AssetFlow Release APK
+  build:
+    name: Analyze, test and build
     runs-on: ubuntu-latest
-
+    defaults:
+      run:
+        working-directory: assetflow_mobile
     steps:
-      # ============================================================
-      # 1. CHECKOUT
-      # ============================================================
-      - name: Checkout repository
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
 
-      # ============================================================
-      # 2. SETUP FLUTTER
-      # ============================================================
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
 
-      - name: Show Flutter version
-        run: |
-          flutter --version
-          dart --version
+      - name: Install SQLite (outbox unit tests use sqflite_common_ffi)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
 
-      # ============================================================
-      # 3. VERIFY THE PERMANENT NEW MOBILE APPLICATION
-      # ============================================================
-      - name: Verify AssetFlow mobile project
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          PROJECT="assetflow_mobile"
-
-          if [ ! -d "$PROJECT" ]; then
-            echo "ERROR: $PROJECT directory does not exist."
-            exit 1
-          fi
-
-          if [ ! -f "$PROJECT/pubspec.yaml" ]; then
-            echo "ERROR: $PROJECT/pubspec.yaml does not exist."
-            exit 1
-          fi
-
-          if [ ! -d "$PROJECT/lib" ]; then
-            echo "ERROR: $PROJECT/lib directory does not exist."
-            exit 1
-          fi
-
-          echo "=========================================="
-          echo "AssetFlow mobile project detected"
-          echo "=========================================="
-          echo "Project: $PROJECT"
-          echo "API: $API_BASE_URL"
-          echo
-
-          find "$PROJECT/lib" -maxdepth 2 -type f | sort | head -200
-
-      # ============================================================
-      # 4. CREATE ANDROID PROJECT IF NEEDED
-      # ============================================================
-      - name: Prepare Android project
-        working-directory: assetflow_mobile
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [ ! -d "android" ] ||
-             [ ! -f "android/app/src/main/AndroidManifest.xml" ]; then
-
-            echo "Android project is missing."
-            echo "Creating Android project..."
-
-            flutter create \
-              --platforms=android \
-              --project-name=assetflow_mobile \
-              .
-
-          else
-            echo "Android project already exists."
-          fi
-
-          test -f android/app/src/main/AndroidManifest.xml
-
-          echo "Android project is ready."
-
-      # ============================================================
-      # 5. CONFIGURE ASSETFLOW APK APP LOGO
-      #
-      # Uses:
-      # assets/assetflow_logo.png
-      # ============================================================
-      - name: Configure AssetFlow app logo
-        working-directory: assetflow_mobile
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          LOGO="assets/assetflow_logo.png"
-
-          if [ ! -f "$LOGO" ]; then
-            echo "ERROR: AssetFlow logo not found: $LOGO"
-            echo "Please ensure the logo exists in the repository."
-            exit 1
-          fi
-
-          echo "=========================================="
-          echo "ASSETFLOW LOGO FOUND"
-          echo "=========================================="
-
-          ls -lh "$LOGO"
-
-          echo "Adding flutter_launcher_icons dependency..."
-
-          dart pub add --dev flutter_launcher_icons
-
-          cat > flutter_launcher_icons.yaml <<'EOF'
-          flutter_launcher_icons:
-            android: true
-            ios: false
-            image_path_android: "assets/assetflow_logo.png"
-          EOF
-
-          echo
-          echo "Launcher icon configuration:"
-          cat flutter_launcher_icons.yaml
-
-      # ============================================================
-      # 6. SETUP JAVA
-      # ============================================================
-      - name: Setup Java 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Show Java version
-        run: |
-          java -version
-          echo "JAVA_HOME=$JAVA_HOME"
-
-      # ============================================================
-      # 7. ENSURE INTERNET PERMISSION
-      # ============================================================
-      - name: Configure Android Internet permission
-        working-directory: assetflow_mobile
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-
-          if [ ! -f "$MANIFEST" ]; then
-            echo "ERROR: $MANIFEST not found."
-            exit 1
-          fi
-
-          if grep -q 'android.permission.INTERNET' "$MANIFEST"; then
-            echo "Internet permission already exists."
-          else
-            python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("android/app/src/main/AndroidManifest.xml")
-          text = path.read_text()
-
-          permission = (
-              '    <uses-permission '
-              'android:name="android.permission.INTERNET"/>\n'
-          )
-
-          manifest_pos = text.find("<manifest")
-          if manifest_pos == -1:
-              raise SystemExit("ERROR: <manifest> tag not found.")
-
-          manifest_end = text.find(">", manifest_pos)
-          if manifest_end == -1:
-              raise SystemExit("ERROR: Invalid AndroidManifest.xml.")
-
-          text = (
-              text[:manifest_end + 1]
-              + "\n"
-              + permission
-              + text[manifest_end + 1:]
-          )
-
-          path.write_text(text)
-          print("Internet permission added.")
-          PY
-          fi
-
-          echo "Checking Internet permission..."
-
-          grep -q \
-            'android.permission.INTERNET' \
-            "$MANIFEST"
-
-          echo "Internet permission OK."
-
-      # ============================================================
-      # 8. CHECK BACKEND (non-blocking)
-      # ============================================================
-      - name: Check production API
-        shell: bash
-        run: |
-          # Informational only. Cloudflare API availability check.
-          # An APK build must not fail
-          # just because the API health check fails.
-          DOCS_URL="https://assetflow-api.melkamubayu2.workers.dev/docs"
-          for attempt in 1 2 3; do
-            HTTP_CODE=$(curl --location --silent --output /dev/null \
-              --write-out "%{http_code}" --connect-timeout 20 --max-time 90 \
-              "$DOCS_URL" || true)
-            echo "Attempt $attempt: HTTP $HTTP_CODE"
-            [ "$HTTP_CODE" = "200" ] && break
-            sleep 10
-          done
-          if [ "$HTTP_CODE" != "200" ]; then
-            echo "::warning::Production API did not return 200 (got $HTTP_CODE). Building the APK anyway."
-          fi
-
-      # ============================================================
-      # 11. FLUTTER CLEAN
-      # ============================================================
-      - name: Flutter clean
-        working-directory: assetflow_mobile
-        run: flutter clean
-
-      # ============================================================
-      # 12. FLUTTER PUB GET
-      # ============================================================
-      - name: Flutter pub get
-        working-directory: assetflow_mobile
+      - name: Resolve dependencies
         run: flutter pub get
 
-      # ============================================================
-      # 13. GENERATE ASSETFLOW ANDROID APK ICON
-      # ============================================================
-      - name: Generate AssetFlow Android app icon
-        working-directory: assetflow_mobile
-        shell: bash
+      - name: Refuse local/emulator API URLs in source
         run: |
-          set -euo pipefail
-
-          echo "=========================================="
-          echo "GENERATING ASSETFLOW APP ICON"
-          echo "=========================================="
-
-          dart run flutter_launcher_icons \
-            -f flutter_launcher_icons.yaml
-
-          echo
-          echo "Checking generated launcher icons..."
-
-          test -f android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          test -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-
-          echo
-          echo "=========================================="
-          echo "ASSETFLOW APK LOGO SUCCESSFULLY GENERATED"
-          echo "=========================================="
-
-      # ============================================================
-      # 14. VERIFY API URL IN SOURCE
-      # ============================================================
-      - name: Verify production API references
-        working-directory: assetflow_mobile
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          echo "Searching for emulator/local API URLs..."
-
-          if grep -RInE \
-            --include='*.dart' \
-            '10\.0\.2\.2|127\.0\.0\.1|localhost' \
-            lib; then
-
-            echo
-            echo "ERROR: Local/emulator API URL detected in lib/."
-            exit 1
+          if grep -RInE --include='*.dart' '10\.0\.2\.2|127\.0\.0\.1|localhost' lib; then
+            echo "::error::Local/emulator API URL found in lib/"; exit 1
           fi
 
-          echo
-          echo "No emulator/local API URL found."
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
 
-      # ============================================================
-      # 15. ANALYZE
-      # ============================================================
-      - name: Flutter analyze
-        working-directory: assetflow_mobile
-        shell: bash
+      - name: Unit and widget tests
+        run: flutter test --reporter expanded
+
+      - name: Generate launcher icons
+        run: dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
+
+      - name: Configure release signing (only when secrets are present)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          set +e
-
-          flutter analyze \
-            --no-fatal-infos \
-            --no-fatal-warnings \
-            2>&1 | tee ../flutter-analyze.log
-
-          STATUS=${PIPESTATUS[0]}
-
-          echo
-          echo "Flutter analyze exit code: $STATUS"
-
-          if [ "$STATUS" -ne 0 ]; then
-            echo
-            echo "=========================================="
-            echo "REAL DART ANALYSIS ERROR"
-            echo "=========================================="
-            cat ../flutter-analyze.log
-            exit "$STATUS"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+            cat > android/key.properties <<PROPS
+          storeFile=release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          PROPS
+            echo "Release keystore configured."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set - release build is signed with the debug key (not Play Store ready)."
           fi
 
-          echo
-          echo "Flutter analysis passed."
-
-      # ============================================================
-      # 16. BUILD RELEASE APK
-      # ============================================================
       - name: Build release APK
-        working-directory: assetflow_mobile
-        shell: bash
+        run: flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Build release App Bundle
+        run: flutter build appbundle --release --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Verify artifacts
         run: |
-          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          test -f "$APK" && test -f "$AAB"
+          ls -lh "$APK" "$AAB"
+          [ "$(stat -c%s "$APK")" -gt 100000 ]
 
-          echo "=========================================="
-          echo "BUILDING ASSETFLOW RELEASE APK"
-          echo "=========================================="
-          echo "Flutter: $FLUTTER_VERSION"
-          echo "API: $API_BASE_URL"
-          echo "=========================================="
+      - name: Remove signing material
+        if: always()
+        run: rm -f android/key.properties android/app/release.jks
 
-          flutter build apk \
-            --release \
-            --dart-define=API_BASE_URL="$API_BASE_URL"
-
-      # ============================================================
-      # 17. VERIFY APK
-      # ============================================================
-      - name: Verify release APK
-        working-directory: assetflow_mobile
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          APK="build/app/outputs/flutter-apk/app-release.apk"
-
-          if [ ! -f "$APK" ]; then
-            echo "ERROR: APK was not generated."
-            exit 1
-          fi
-
-          echo
-          echo "=========================================="
-          echo "ASSETFLOW APK BUILD SUCCESSFUL"
-          echo "=========================================="
-
-          ls -lh "$APK"
-
-          FILE_SIZE=$(stat -c%s "$APK")
-
-          if [ "$FILE_SIZE" -lt 100000 ]; then
-            echo "ERROR: APK is unexpectedly small."
-            exit 1
-          fi
-
-          echo "APK size: $FILE_SIZE bytes"
-          echo "APK verification passed."
-
-      # ============================================================
-      # 18. UPLOAD APK
-      # ============================================================
-      - name: Upload release APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: AssetFlow-release-apk
           path: assetflow_mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AssetFlow-release-aab
+          path: assetflow_mobile/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error

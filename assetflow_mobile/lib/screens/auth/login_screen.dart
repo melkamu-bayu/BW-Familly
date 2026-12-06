@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
+import '../../core/validation/validators.dart';
 import '../../state/auth_provider.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -31,6 +32,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       });
       return;
     }
+    final emailProblem = Validators.email(email);
+    if (emailProblem != null) {
+      setState(() => _error = emailProblem);
+      return;
+    }
 
     setState(() {
       _loading = true;
@@ -53,7 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Password recovery can be connected to the backend recovery endpoint.',
+          'Ask your AssetFlow administrator to reset your password from the admin console.',
         ),
       ),
     );
@@ -134,7 +140,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(28),
             child: Image.asset(
-              'assets/assetflow_logo2.png',
+              'assets/assetflow_logo.png',
               fit: BoxFit.cover,
             ),
           ),

@@ -1,0 +1,86 @@
+name: Admin web CI (typecheck, unit, build, E2E)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ["assetflow-admin/**", "assetflow-backend/**", ".github/workflows/admin-ci.yml"]
+  pull_request:
+    paths: ["assetflow-admin/**", "assetflow-backend/**", ".github/workflows/admin-ci.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: assetflow-admin
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: assetflow-admin/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    needs: build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: assetflow
+          POSTGRES_PASSWORD: assetflow
+          POSTGRES_DB: assetflow
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U assetflow" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg2://assetflow:assetflow@localhost:5432/assetflow
+      JWT_SECRET_KEY: ci-only-secret-0123456789abcdef0123456789abcdef
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start API
+        working-directory: assetflow-backend
+        run: |
+          pip install -q -r requirements.txt
+          alembic upgrade head
+          python -m app.seed
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health/ready && break; sleep 1; done
+      - name: Build and serve admin against the local API
+        working-directory: assetflow-admin
+        env:
+          VITE_API_BASE_URL: http://127.0.0.1:8000/api/v1
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        working-directory: assetflow-admin
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            assetflow-admin/playwright-report
+            /tmp/api.log
