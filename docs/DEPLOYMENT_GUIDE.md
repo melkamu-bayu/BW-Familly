@@ -8,7 +8,7 @@ Production topology: **API** on Cloudflare Python Workers (`assetflow-api.melkam
 
 | Secret | Used by | Value |
 |---|---|---|
-| `NEON_DATABASE_URL` | deploy-backend | Neon connection string (direct, not pooled), e.g. `postgresql://user:pass@ep-xxx.neon.tech/assetflow?sslmode=require` |
+| `NEON_DATABASE_URL` | deploy-backend | Neon **direct** connection string for the role that **owns the tables (`assetflow_owner`)** — migrations need table ownership |
 | `CLOUDFLARE_API_TOKEN` | deploy-backend, deploy-admin | Token with *Workers Scripts:Edit*, *Cloudflare Pages:Edit*, *Hyperdrive:Read* |
 | `CLOUDFLARE_ACCOUNT_ID` | both | Your Cloudflare account id |
 | `ANDROID_KEYSTORE_BASE64` (+ `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) | mobile CI | `base64 -w0 release.jks`; without them APKs are debug-signed |
@@ -77,3 +77,12 @@ cd assetflow_mobile && flutter run --dart-define=API_BASE_URL=http://10.0.2.2:80
 - Liveness `/health`, readiness `/health/ready` (point an uptime monitor such as Cloudflare Health Checks or UptimeRobot at `/health/ready`).
 - Worker observability is enabled in `wrangler.jsonc`; every response carries `X-Request-ID`, which also appears in error bodies for log correlation.
 - Notifications: schedule `POST /api/v1/notifications/generate` (manager/super_admin token) daily, or add a Cron Trigger.
+
+## 7. Production facts (first deployment, 2026-12-07)
+
+- Live: API `https://assetflow-api.melkamubayu2.workers.dev` (Worker version 1.1.0, schema `0002`), admin `https://assetflow-admin.pages.dev`.
+- Production had been created at an uncommitted Alembic revision `d9655a10e45b`. A read-only inspection proved it identical to `0001`; `scripts/adopt_production_schema.py` re-labelled it (guarded, aborts on any unexpected difference) and `0002` was applied.
+- Tables are owned by `assetflow_owner`; the deploy secret must use that role.
+- `wrangler deploy` replaces dashboard-only Worker variables. `ENVIRONMENT` is now declared in `wrangler.jsonc` and `keep_vars` is on. Secrets (`JWT_SECRET_KEY`) are unaffected.
+- Neon auto-suspends idle compute: the first request after idle may get `503`; clients retry automatically.
+- Tools: *Inspect production schema (read-only)* and *Production smoke test (read-only)* workflows can be run at any time.
