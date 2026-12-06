@@ -18,6 +18,13 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  // Serves the already-built dist/ (reuses one that is already running).
+  webServer: {
+    command: 'npx vite preview --port 4173 --strictPort',
+    url: 'http://127.0.0.1:4173',
+    reuseExistingServer: true,
+    timeout: 60_000,
+  },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 } }, testIgnore: /responsive/ },
     { name: 'tablet', use: { viewport: { width: 820, height: 1180 } }, testMatch: /responsive/ },
