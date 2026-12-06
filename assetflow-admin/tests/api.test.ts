@@ -30,6 +30,14 @@ describe('api client', () => {
     expect(err.status).toBe(0);
   });
 
+  it('retries a 503 (database waking up) and then succeeds', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(503, { error: 'Database temporarily unavailable. Please retry.' }))
+      .mockResolvedValueOnce(jsonResponse(200, { ok: true }));
+    await expect(api.post('/auth/login', {})).resolves.toEqual({ ok: true });
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
   it('refreshes once for concurrent 401s and retries each request', async () => {
     tokens.set('old-access', 'refresh-1');
     let refreshCalls = 0;

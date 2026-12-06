@@ -141,12 +141,24 @@ export async function request<T = unknown>(path: string, opts: RequestOptions = 
     });
   };
 
+  // 503 means the API could not reach the database (e.g. Neon waking from
+  // auto-suspend). Nothing was written, and money writes carry idempotency
+  // keys, so a short retry is safe.
+  const sendWithWake = async (): Promise<Response> => {
+    let r = await send();
+    for (let attempt = 1; r.status === 503 && attempt <= 2; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
+      r = await send();
+    }
+    return r;
+  };
+
   let res: Response;
   try {
-    res = await send();
+    res = await sendWithWake();
     if (res.status === 401 && auth) {
       if (await refreshSession()) {
-        res = await send();
+        res = await sendWithWake();
       } else {
         tokens.clear();
         sessionListeners.forEach((l) => l());
