@@ -1,11 +1,13 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Query
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.dependencies import require_permission
+from app.core.dependencies import get_current_user, has_permission
 from app.models.identity import User
 from app.models.financial import RevenueTransaction, ExpenseTransaction
 from app.schemas.sync import (
@@ -17,6 +19,9 @@ from app.schemas.sync import (
 from app.services.transaction_code import generate_transaction_code
 from app.services.audit_service import log_action
 from app.services.financial_calculator import recompute_account_balance
+from app.services.lookups import require_account, require_business_unit
+
+logger = logging.getLogger("assetflow.sync")
 
 router = APIRouter(prefix="/sync", tags=["sync"])
 
@@ -25,7 +30,7 @@ router = APIRouter(prefix="/sync", tags=["sync"])
 def sync_push(
     payload: SyncPushRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("revenue", "create")),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Applies a batch of offline-queued revenue/expense records.
@@ -41,8 +46,20 @@ def sync_push(
     as `duplicate` rather than reapplied.
     """
     results: list[SyncPushResult] = []
+    allowed = {
+        "revenue": has_permission(db, current_user, "revenue", "create"),
+        "expense": has_permission(db, current_user, "expense", "create"),
+    }
+    if not any(allowed[item.entity_type] for item in payload.items):
+        raise HTTPException(status_code=403, detail="Not permitted to create revenue or expense records")
 
     for item in payload.items:
+        if not allowed[item.entity_type]:
+            results.append(SyncPushResult(
+                idempotency_key=item.payload.idempotency_key, entity_type=item.entity_type,
+                status="rejected", error=f"Not permitted: create on {item.entity_type}",
+            ))
+            continue
         savepoint = db.begin_nested()
         try:
             if item.entity_type == "revenue":
@@ -58,6 +75,8 @@ def sync_push(
                     ))
                     continue
 
+                require_business_unit(db, p.business_unit_id)
+                require_account(db, p.account_id)
                 code = generate_transaction_code(db, prefix="REV", table_name="revenue_transactions",
                                                   code_column=RevenueTransaction.transaction_code)
                 txn = RevenueTransaction(
@@ -100,6 +119,8 @@ def sync_push(
                     ))
                     continue
 
+                require_business_unit(db, p.business_unit_id)
+                require_account(db, p.account_id)
                 code = generate_transaction_code(db, prefix="EXP", table_name="expense_transactions",
                                                   code_column=ExpenseTransaction.transaction_code)
                 txn = ExpenseTransaction(
@@ -129,11 +150,19 @@ def sync_push(
                     server_id=txn.id, transaction_code=txn.transaction_code,
                 ))
 
-        except Exception as exc:  # noqa: BLE001 -- deliberately broad: one bad item must not sink the batch
+        except HTTPException as exc:
             savepoint.rollback()
-            key = item.payload.idempotency_key
             results.append(SyncPushResult(
-                idempotency_key=key, entity_type=item.entity_type, status="rejected", error=str(exc),
+                idempotency_key=item.payload.idempotency_key, entity_type=item.entity_type,
+                status="rejected", error=str(exc.detail),
+            ))
+        except Exception:  # noqa: BLE001 -- deliberately broad: one bad item must not sink the batch
+            savepoint.rollback()
+            # Never echo raw database errors (SQL, constraint names) to clients.
+            logger.exception("sync item rejected: %s", item.payload.idempotency_key)
+            results.append(SyncPushResult(
+                idempotency_key=item.payload.idempotency_key, entity_type=item.entity_type,
+                status="rejected", error="Record could not be saved; check the values and try again.",
             ))
 
     db.commit()
@@ -144,23 +173,27 @@ def sync_push(
 def sync_pull(
     since: datetime = Query(..., description="ISO timestamp; returns records created after this point"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("revenue", "read")),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Server-authoritative delta feed. The mobile client stores `server_time`
     from the response as its new watermark for the next pull, rather than
     using its own clock, to avoid drift between device and server time.
     """
+    can_revenue = has_permission(db, current_user, "revenue", "read")
+    can_expense = has_permission(db, current_user, "expense", "read")
+    if not (can_revenue or can_expense):
+        raise HTTPException(status_code=403, detail="Not permitted to read revenue or expense records")
     revenue_rows = db.execute(
         select(RevenueTransaction).where(
             RevenueTransaction.created_at > since, RevenueTransaction.deleted_at.is_(None)
-        )
-    ).scalars().all()
+        ).order_by(RevenueTransaction.created_at)
+    ).scalars().all() if can_revenue else []
     expense_rows = db.execute(
         select(ExpenseTransaction).where(
             ExpenseTransaction.created_at > since, ExpenseTransaction.deleted_at.is_(None)
-        )
-    ).scalars().all()
+        ).order_by(ExpenseTransaction.created_at)
+    ).scalars().all() if can_expense else []
 
     def revenue_dict(r: RevenueTransaction) -> dict:
         return {

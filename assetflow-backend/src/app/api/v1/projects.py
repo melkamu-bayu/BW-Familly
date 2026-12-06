@@ -31,7 +31,7 @@ def _get_project(db: Session) -> Project:
     """
     project = db.execute(select(Project)).scalars().first()
     if project is None:
-        raise HTTPException(status_code=500, detail="Gold-Mining Project not seeded")
+        raise HTTPException(status_code=404, detail="No project has been set up yet")
     return project
 
 
@@ -81,10 +81,19 @@ def add_project_transaction(
       consolidated P&L stay in sync automatically (Section 13).
     """
     project = _get_project(db)
+    duplicate = db.execute(
+        select(ProjectTransaction).where(ProjectTransaction.idempotency_key == payload.idempotency_key)
+    ).scalar_one_or_none()
+    if duplicate is not None:
+        return duplicate
     if payload.account_id is not None:
         require_account(db, payload.account_id)
 
+    # Lock the project row so concurrent investments cannot lose an update.
+    db.execute(select(Project).where(Project.id == project.id).with_for_update())
+
     txn = ProjectTransaction(
+        idempotency_key=payload.idempotency_key,
         project_id=project.id,
         txn_type=payload.txn_type,
         category=payload.category,

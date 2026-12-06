@@ -6,7 +6,7 @@ class PinSetRequest(BaseModel):
 
 
 class PinVerifyRequest(BaseModel):
-    pin: str
+    pin: str = Field(min_length=1, max_length=8)
 
 
 class BiometricEnableRequest(BaseModel):

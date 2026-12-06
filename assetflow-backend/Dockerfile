@@ -1,20 +1,27 @@
+# Local / self-hosted image. Production runs on Cloudflare Python Workers
+# (see wrangler.jsonc and DEPLOYMENT_GUIDE.md); this image is for local
+# development, CI and as a fallback host.
 FROM python:3.12-slim
 
-WORKDIR /code
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/code/src
 
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev && rm -rf /var/lib/apt/lists/*
+WORKDIR /code
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY alembic.ini entrypoint.sh ./
+COPY alembic ./alembic
+COPY src ./src
 
-RUN chmod +x entrypoint.sh
+RUN chmod +x entrypoint.sh && useradd --create-home --uid 10001 assetflow
+USER assetflow
 
 EXPOSE 8000
 
-# entrypoint.sh runs migrations + idempotent seeding before starting uvicorn --
-# necessary on platforms like Render's free tier that don't offer shell/
-# one-off-job access to run these manually. Local docker-compose overrides
-# this with its own `command:`, so this only takes effect on the deployed image.
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"
+
 CMD ["./entrypoint.sh"]

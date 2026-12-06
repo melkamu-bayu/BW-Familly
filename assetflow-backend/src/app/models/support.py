@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import String, Boolean, ForeignKey, DateTime, func, Text
+from sqlalchemy import String, Boolean, ForeignKey, DateTime, func, Text, Index
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -37,6 +37,10 @@ class AuditLog(Base, UUIDPKMixin):
     so it is never possible for a change to exist without a corresponding log entry.
     """
     __tablename__ = "audit_logs"
+    __table_args__ = (
+        Index("idx_audit_entity", "entity_type", "entity_id"),
+        Index("idx_audit_created_at", "created_at"),
+    )
 
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     entity_type: Mapped[str] = mapped_column(String(50), nullable=False)

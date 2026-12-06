@@ -1,17 +1,25 @@
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_INSECURE_SECRETS = {
+    "",
+    "CHANGE_ME_IN_PRODUCTION",
+    "replace-with-a-long-random-secret",
+    "dev-secret-change-in-production",
+}
 
 
 class Settings(BaseSettings):
     """
     Central application configuration.
     All values are overridable via environment variables (.env in dev,
-    real env vars / secrets manager in production).
+    real env vars / Cloudflare secrets in production).
     """
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     APP_NAME: str = "AssetFlow API"
+    APP_VERSION: str = "1.1.0"
     API_V1_PREFIX: str = "/api/v1"
     ENVIRONMENT: str = "development"
 
@@ -21,9 +29,9 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL")
     @classmethod
     def _normalize_database_url(cls, value: str) -> str:
-        # Some hosts hand out "postgres://..." which SQLAlchemy 2.x refuses to
-        # load; "postgresql://" would also silently pick a driver we don't ship
-        # choices for. Pin psycopg2 explicitly, the driver in requirements.txt.
+        # Some hosts (Neon, Heroku-style) hand out "postgres://..." which
+        # SQLAlchemy 2.x refuses; pin psycopg2 explicitly for local/Docker.
+        # (Cloudflare Workers build their own pg8000 URL from Hyperdrive.)
         for legacy in ("postgres://", "postgresql://"):
             if value.startswith(legacy):
                 return "postgresql+psycopg2://" + value[len(legacy):]
@@ -35,6 +43,13 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 
+    # --- Brute-force protection ---
+    MAX_FAILED_LOGINS: int = 5
+    LOGIN_LOCKOUT_MINUTES: int = 15
+    MAX_FAILED_PINS: int = 5
+    PIN_LOCKOUT_MINUTES: int = 15
+    MIN_PASSWORD_LENGTH: int = 10
+
     # --- Rate limiting ---
     REDIS_URL: str = "redis://localhost:6379/0"
     RATE_LIMIT_PER_MINUTE: int = 100
@@ -43,7 +58,53 @@ class Settings(BaseSettings):
     DEFAULT_CURRENCY: str = "ETB"
 
     # --- CORS ---
+    # Bearer tokens are sent in the Authorization header (never cookies), so
+    # credentials are not needed and "*" is safe. Restrict to the admin web
+    # origin in production if desired, e.g. ["https://assetflow-admin.pages.dev"].
     CORS_ORIGINS: list[str] = ["*"]
 
+    # --- Seeding ---
+    # Initial super_admin credentials. In production the seed refuses to use
+    # the built-in development password -- set SEED_ADMIN_PASSWORD instead.
+    SEED_ADMIN_EMAIL: str = "admin@assetflow.app"
+    SEED_ADMIN_PASSWORD: str | None = None
 
-settings = Settings()
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.lower() in {"production", "prod"}
+
+    @model_validator(mode="after")
+    def _refuse_insecure_production_secret(self):
+        if self.is_production and (
+            self.JWT_SECRET_KEY in _INSECURE_SECRETS or len(self.JWT_SECRET_KEY) < 32
+        ):
+            raise ValueError(
+                "JWT_SECRET_KEY must be set to a random value of at least 32 characters "
+                "when ENVIRONMENT=production."
+            )
+        return self
+
+
+def running_on_workers() -> bool:
+    """Cloudflare Python Workers run on Pyodide (sys.platform == 'emscripten')."""
+    import sys
+
+    return sys.platform == "emscripten"
+
+
+def _load_settings() -> Settings:
+    try:
+        return Settings()
+    except ValueError:
+        # On Cloudflare Workers the JWT secret arrives as a request-scoped
+        # binding (see core/security._jwt_secret), not an environment
+        # variable, so this module-level check cannot see it. The Workers
+        # path validates the binding per request instead.
+        if running_on_workers():
+            import os
+
+            return Settings.model_construct(ENVIRONMENT=os.environ.get("ENVIRONMENT", "production"))
+        raise
+
+
+settings = _load_settings()

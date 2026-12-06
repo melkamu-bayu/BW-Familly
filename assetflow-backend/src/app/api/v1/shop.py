@@ -179,6 +179,12 @@ def create_customer(
     return customer
 
 
+def _lock_product(db: Session, product_id: uuid.UUID) -> Product | None:
+    return db.execute(
+        select(Product).where(Product.id == product_id).with_for_update()
+    ).scalar_one_or_none()
+
+
 # ---------- Purchases (increase stock) ----------
 
 @router.post("/purchases", response_model=PurchaseOut, status_code=201)
@@ -210,8 +216,8 @@ def create_purchase(
     db.add(purchase)
     db.flush()
 
-    for item in payload.items:
-        product = db.get(Product, item.product_id)
+    for item in sorted(payload.items, key=lambda i: str(i.product_id)):
+        product = _lock_product(db, item.product_id)
         if product is None or product.deleted_at is not None:
             raise HTTPException(status_code=404, detail=f"Product {item.product_id} not found")
 
@@ -284,8 +290,10 @@ def create_sale(
         requested[item.product_id] = requested.get(item.product_id, 0.0) + item.quantity
 
     products_by_id = {}
-    for product_id, needed in requested.items():
-        product = db.get(Product, product_id)
+    # Lock the product rows (in a stable order, to avoid deadlocks) so two
+    # concurrent sales cannot both pass the stock check and oversell.
+    for product_id, needed in sorted(requested.items(), key=lambda kv: str(kv[0])):
+        product = _lock_product(db, product_id)
         if product is None or product.deleted_at is not None:
             raise HTTPException(status_code=404, detail=f"Product {product_id} not found")
         if float(product.current_quantity) < needed:

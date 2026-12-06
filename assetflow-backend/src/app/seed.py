@@ -11,11 +11,12 @@ Run with:  python -m app.seed
 """
 from sqlalchemy.orm import Session
 
-from app.core.database import SessionLocal, engine, Base
+from app.core.config import settings
+from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.models.identity import Role, Permission, User
 from app.models.business import BusinessCategory, BusinessUnit, Vehicle, Property, Project
-from app.models.financial import Account, RevenueTransaction, ExpenseTransaction, MaintenanceRecord
+from app.models.financial import Account
 
 # Machines are heavy equipment (excavators etc.) -- structurally identical to
 # Vehicles (same `vehicles` table/model: plate/asset number, mileage, status,
@@ -34,20 +35,12 @@ VEHICLE_NAMES = [
     "Apache-Motor",
 ]
 
-# These three were seeded under earlier, incorrect names (a mix of typos and
-# two concatenated asset numbers run together as one). seed() only ever
-# *creates* missing rows, so simply removing them from the lists above would
-# leave the wrong rows sitting in an already-seeded database forever --
-# _remove_incorrect_business_units() below deletes them explicitly, once.
-INCORRECT_UNIT_NAMES = [
-    "EX-454",
-    "EX-3952A28405/0100",
-    "Land-Cruiser-Car",
-]
-
 HOUSE_NAMES = ["Kush-House", "Kosober-House"]
 
 DOMAIN_RESOURCES = ["vehicles", "properties", "shop", "projects"]
+
+# Development-only default; production requires SEED_ADMIN_PASSWORD.
+DEV_ADMIN_PASSWORD = "ChangeMe123!"
 
 ROLE_PERMISSIONS = {
     "super_admin": None,  # bypassed entirely in dependencies.require_permission
@@ -56,6 +49,8 @@ ROLE_PERMISSIONS = {
         ("expense", "create"), ("expense", "read"), ("expense", "update"), ("expense", "delete"),
         ("accounts", "read"), ("accounts", "update"),
         ("reports", "read"),
+        ("audit", "read"),
+        ("notifications", "generate"),
         *[(r, a) for r in DOMAIN_RESOURCES for a in ("create", "read", "update")],
     ],
     "accountant": [
@@ -63,6 +58,7 @@ ROLE_PERMISSIONS = {
         ("expense", "create"), ("expense", "read"), ("expense", "update"),
         ("accounts", "read"),
         ("reports", "read"),
+        ("audit", "read"),
         *[(r, "read") for r in DOMAIN_RESOURCES],
     ],
     "staff": [
@@ -78,29 +74,6 @@ ROLE_PERMISSIONS = {
         *[(r, "read") for r in DOMAIN_RESOURCES],
     ],
 }
-
-
-def _remove_incorrect_business_units(db: Session, names: list[str]) -> None:
-    """
-    Deletes BusinessUnit rows (and everything that references them) for the
-    given names, if they still exist. Runs on every seed(), so it's a no-op
-    once the rows are actually gone -- safe to leave in permanently rather
-    than remembering to remove it after the next deploy.
-
-    Deletes dependents first (revenue/expense transactions, maintenance
-    records, the vehicle row itself) before the business_unit row, since the
-    database enforces foreign keys and would otherwise reject the delete.
-    """
-    units = db.query(BusinessUnit).filter(BusinessUnit.name.in_(names)).all()
-    for unit in units:
-        db.query(RevenueTransaction).filter(RevenueTransaction.business_unit_id == unit.id).delete()
-        db.query(ExpenseTransaction).filter(ExpenseTransaction.business_unit_id == unit.id).delete()
-        db.query(MaintenanceRecord).filter(MaintenanceRecord.business_unit_id == unit.id).delete()
-        db.query(Vehicle).filter(Vehicle.business_unit_id == unit.id).delete()
-        db.delete(unit)
-    if units:
-        db.flush()
-        print(f"Removed {len(units)} incorrect legacy record(s): {[u.name for u in units]}")
 
 
 def seed(db: Session) -> None:
@@ -126,26 +99,32 @@ def seed(db: Session) -> None:
             if exists is None:
                 db.add(Permission(role_id=roles[role_name].id, resource=resource, action=action))
 
-        # --- Admin user ---
-    admin = db.query(User).filter(User.email == "admin@assetflow.app").one_or_none()
-    if admin is None:
-        admin = User(
+    # --- Initial super_admin (only if no super_admin exists at all) ---
+    has_super_admin = (
+        db.query(User).filter(User.role_id == roles["super_admin"].id, User.deleted_at.is_(None)).count() > 0
+    )
+    if not has_super_admin:
+        password = settings.SEED_ADMIN_PASSWORD
+        if not password:
+            if settings.is_production:
+                raise SystemExit(
+                    "Refusing to create the initial super_admin with a default password in production. "
+                    "Set SEED_ADMIN_PASSWORD (and optionally SEED_ADMIN_EMAIL) and re-run the seed."
+                )
+            password = DEV_ADMIN_PASSWORD
+        db.add(User(
             full_name="Admin User",
-            email="admin@assetflow.app",
-            password_hash=hash_password("ChangeMe123!"),
+            email=settings.SEED_ADMIN_EMAIL.strip().lower(),
+            password_hash=hash_password(password),
             role_id=roles["super_admin"].id,
-        )
-        db.add(admin)
-    elif admin.full_name == "System Administrator":
-        # One-time self-correction: earlier seed runs created the admin with
-        # this placeholder name, which showed up in the app as "Hello, System"
-        # (the dashboard greets by first name). Since seed() only *creates*
-        # missing rows and never overwrites existing ones, changing the
-        # default above wouldn't have fixed an already-seeded database on its
-        # own -- this narrow check does, on the next deploy, without touching
-        # anything an admin may have deliberately renamed to something else.
-        admin.full_name = "Admin User"
-        db.add(admin)
+        ))
+        created_admin_email = settings.SEED_ADMIN_EMAIL
+    else:
+        created_admin_email = None
+        admin = db.query(User).filter(User.email == "admin@assetflow.app").one_or_none()
+        if admin is not None and admin.full_name == "System Administrator":
+            # One-time cosmetic correction of an earlier placeholder name.
+            admin.full_name = "Admin User"
 
     # --- Default accounts ---
     if db.query(Account).count() == 0:
@@ -168,8 +147,11 @@ def seed(db: Session) -> None:
             db.flush()
         categories[code] = cat
 
-    # --- Remove incorrect legacy records (see INCORRECT_UNIT_NAMES above) ---
-    _remove_incorrect_business_units(db, INCORRECT_UNIT_NAMES)
+    # NOTE: an earlier version hard-deleted revenue/expense/maintenance rows
+    # for a list of "incorrect" unit names on every boot, without recomputing
+    # account balances. Seeding must never destroy financial data, so that
+    # cleanup was removed; see scripts/legacy_unit_cleanup.md for the safe,
+    # manual procedure if any of those legacy units still exist.
 
     # --- Vehicles (Section 31) ---
     for name in VEHICLE_NAMES:
@@ -216,10 +198,11 @@ def seed(db: Session) -> None:
 
     db.commit()
     print("Seed complete.")
-    print("Admin login: admin@assetflow.app / ChangeMe123!  (change immediately in production)")
+    if created_admin_email:
+        print(f"Created initial super_admin {created_admin_email}. Change its password after first sign-in.")
 
 
 if __name__ == "__main__":
-    Base.metadata.create_all(bind=engine)  # convenience for local dev; use Alembic in real deployments
+    # Schema is managed exclusively by Alembic (`alembic upgrade head`).
     with SessionLocal() as session:
         seed(session)
