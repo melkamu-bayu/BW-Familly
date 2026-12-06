@@ -28,6 +28,8 @@ with engine.connect() as conn:
     print("connected as role:", conn.execute(text("SELECT current_user")).scalar())
     print("table owners:", [tuple(r) for r in conn.execute(text(
         "SELECT tableowner, count(*) FROM pg_tables WHERE schemaname = 'public' GROUP BY 1"))])
+    print("member of assetflow_owner:", conn.execute(text(
+        "SELECT pg_has_role(current_user, 'assetflow_owner', 'MEMBER')")).scalar())
     print("can create in public:", conn.execute(text("SELECT has_schema_privilege('public', 'CREATE')")).scalar())
     try:
         print("alembic_version:", [r[0] for r in conn.execute(text("SELECT version_num FROM alembic_version"))])
