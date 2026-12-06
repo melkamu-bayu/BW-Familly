@@ -22,8 +22,9 @@ test('API enforces authentication on protected endpoints', async ({ request }) =
     const r = await request.get(`${API}/api/v1${path}`);
     expect(r.status(), path).toBe(401);
   }
-  const bad = await request.post(`${API}/api/v1/auth/login`, { data: { email: 'smoke-test-nobody@example.invalid', password: 'x' } });
-  expect([401, 422]).toContain(bad.status());
+  const bad = await request.post(`${API}/api/v1/auth/login`, { data: { email: 'smoke-test-nobody@example.com', password: 'x' } });
+  // 401 (not 500) also proves the JWT secret binding and DB are working.
+  expect(bad.status()).toBe(401);
   const body = await bad.json();
   expect(body.success).toBe(false);
 });
@@ -49,7 +50,7 @@ test('admin site loads with security headers and reaches the API', async ({ page
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('401') && errors.push(m.text()));
   await page.goto(ADMIN);
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
-  await page.getByLabel('Email').fill('smoke-test-nobody@example.invalid');
+  await page.getByLabel('Email').fill('smoke-test-nobody@example.com');
   await page.getByLabel('Password').fill('not-a-real-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
   // A 401 message (not "cannot reach the server") proves browser -> CORS -> API -> DB works.

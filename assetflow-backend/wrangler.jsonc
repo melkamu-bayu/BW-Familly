@@ -7,6 +7,12 @@
     "python_workers"
   ],
   "workers_dev": true,
+  // Declared here so deploys never drop it; keep_vars preserves any other
+  // plain-text variables configured in the Cloudflare dashboard.
+  "vars": {
+    "ENVIRONMENT": "production"
+  },
+  "keep_vars": true,
   "observability": {
     "enabled": true
   },
