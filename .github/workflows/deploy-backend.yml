@@ -73,7 +73,11 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: uv run pywrangler deploy
+        # pywrangler refuses to run when requirements.txt (used by Docker/CI)
+        # is present; Workers dependencies come from pyproject.toml.
+        run: |
+          mv requirements.txt requirements-dev.txt /tmp/
+          uv run pywrangler deploy
       - name: Verify
         run: |
           for i in 1 2 3 4 5 6; do
