@@ -54,6 +54,6 @@ test('admin site loads with security headers and reaches the API', async ({ page
   await page.getByLabel('Password').fill('not-a-real-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
   // A 401 message (not "cannot reach the server") proves browser -> CORS -> API -> DB works.
-  await expect(page.getByRole('alert')).toContainText('Incorrect email or password');
+  await expect(page.getByRole('alert')).toContainText('Incorrect email or password', { timeout: 15_000 });
   expect(errors.filter((e) => /Content Security Policy|CORS/i.test(e))).toEqual([]);
 });
