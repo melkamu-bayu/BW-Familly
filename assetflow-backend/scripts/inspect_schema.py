@@ -25,6 +25,10 @@ from alembic.migration import MigrationContext  # noqa: E402
 with engine.connect() as conn:
     assert conn.execute(text("SHOW transaction_read_only")).scalar() == "on"
     print("server:", conn.execute(text("SHOW server_version")).scalar())
+    print("connected as role:", conn.execute(text("SELECT current_user")).scalar())
+    print("table owners:", [tuple(r) for r in conn.execute(text(
+        "SELECT tableowner, count(*) FROM pg_tables WHERE schemaname = 'public' GROUP BY 1"))])
+    print("can create in public:", conn.execute(text("SELECT has_schema_privilege('public', 'CREATE')")).scalar())
     try:
         print("alembic_version:", [r[0] for r in conn.execute(text("SELECT version_num FROM alembic_version"))])
     except Exception as e:  # noqa: BLE001
