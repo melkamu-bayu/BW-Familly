@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Production smoke test: read-only. Creates no data and never uses a real
+ * account (a non-existent e-mail is used, so no lockout counter moves).
+ */
+const ADMIN = process.env.PROD_ADMIN_URL ?? 'https://assetflow-admin.pages.dev';
+const API = process.env.PROD_API_URL ?? 'https://assetflow-api.melkamubayu2.workers.dev';
+
+test('API health, readiness and docs', async ({ request }) => {
+  const health = await request.get(`${API}/health`);
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toMatchObject({ status: 'ok', environment: 'production', version: '1.1.0' });
+  const ready = await request.get(`${API}/health/ready`);
+  expect(await ready.json()).toMatchObject({ status: 'ready', database: 'ok', schema_revision: '0002' });
+  expect(health.headers()['x-content-type-options']).toBe('nosniff');
+  expect((await request.get(`${API}/openapi.json`)).status()).toBe(200);
+});
+
+test('API enforces authentication on protected endpoints', async ({ request }) => {
+  for (const path of ['/auth/me', '/dashboard/summary', '/revenue', '/users', '/audit-logs', '/backup/manifest', '/business-units']) {
+    const r = await request.get(`${API}/api/v1${path}`);
+    expect(r.status(), path).toBe(401);
+  }
+  const bad = await request.post(`${API}/api/v1/auth/login`, { data: { email: 'smoke-test-nobody@example.invalid', password: 'x' } });
+  expect([401, 422]).toContain(bad.status());
+  const body = await bad.json();
+  expect(body.success).toBe(false);
+});
+
+test('CORS allows the admin origin', async ({ request }) => {
+  const r = await request.fetch(`${API}/api/v1/auth/login`, {
+    method: 'OPTIONS',
+    headers: { Origin: ADMIN, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+  });
+  expect(r.status()).toBe(200);
+  expect(r.headers()['access-control-allow-origin']).toBeTruthy();
+});
+
+test('admin site loads with security headers and reaches the API', async ({ page, request }) => {
+  const res = await request.get(ADMIN);
+  expect(res.status()).toBe(200);
+  expect(res.headers()['content-security-policy']).toContain('assetflow-api.melkamubayu2.workers.dev');
+  expect(res.headers()['x-frame-options']).toBe('DENY');
+  // SPA deep links resolve to the app.
+  expect((await request.get(`${ADMIN}/vehicles`)).status()).toBe(200);
+
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && !m.text().includes('401') && errors.push(m.text()));
+  await page.goto(ADMIN);
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await page.getByLabel('Email').fill('smoke-test-nobody@example.invalid');
+  await page.getByLabel('Password').fill('not-a-real-password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  // A 401 message (not "cannot reach the server") proves browser -> CORS -> API -> DB works.
+  await expect(page.getByRole('alert')).toContainText('Incorrect email or password');
+  expect(errors.filter((e) => /Content Security Policy|CORS/i.test(e))).toEqual([]);
+});

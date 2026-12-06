@@ -1,0 +1,25 @@
+name: Production smoke test (read-only)
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy backend (Neon migrations + Cloudflare Worker)", "Deploy admin web (Cloudflare Pages)"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: assetflow-admin
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: npx playwright test --config e2e-prod/playwright.config.ts
