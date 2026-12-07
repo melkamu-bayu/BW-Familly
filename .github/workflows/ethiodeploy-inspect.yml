@@ -20,6 +20,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Raw API check (status, server and first bytes only)
+        run: |
+          for path in / /api/v1/whoami; do
+            curl -s -o /tmp/b -D /tmp/h -H "Authorization: Bearer $ETHIODEPLOY_TOKEN" -H "User-Agent: ethiodeploy-cli/0.2.0" -H "Accept: application/json" "https://ethiodeploy.com$path"
+            echo "== $path =="; grep -iE "^HTTP|^server:|^cf-ray|^cf-mitigated|^content-type" /tmp/h
+            head -c 300 /tmp/b | tr '\n' ' ' | sed "s/$ETHIODEPLOY_TOKEN/***/g"; echo
+          done
+          echo "runner IP country: $(curl -s https://ipinfo.io/country)"
       - name: Inspect (names and status only, never values)
         run: |
           [ -n "$ETHIODEPLOY_TOKEN" ] || { echo "::error::ETHIODEPLOY_TOKEN secret is missing"; exit 1; }
