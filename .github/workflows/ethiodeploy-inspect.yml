@@ -25,3 +25,6 @@ jobs:
           echo "== project =="; api "/api/v1/projects/$PROJECT" | jq "$redact"
           echo "== env names =="; api "/api/v1/projects/$PROJECT/env" | jq -c "$redact"
           echo "== last deployments =="; api "/api/v1/projects/$PROJECT/deployments?limit=3" | jq -c '[.. | objects | select(has("status") and has("id")) | {id, status, branch, commitSha, url, createdAt}]'
+          echo "== latest build log (tail) =="
+          dep=$(api "/api/v1/projects/$PROJECT/deployments?limit=1" | jq -r '[.. | objects | select(has("status") and has("id"))][0].id')
+          api "/api/v1/projects/$PROJECT/deployments/$dep/logs?offset=0" | jq -r '.chunk // empty' | grep -viE "secret|password|token" | tail -70
