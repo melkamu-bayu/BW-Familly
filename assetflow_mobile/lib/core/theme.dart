@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 class AppTheme {
   AppTheme._();
 
-  static const navy = Color(0xFF0B2A66);
-  static const blue = Color(0xFF0878E8);
+  static const navy = Color(0xFF0B1A33); // admin web --nav
+  static const blue = Color(0xFF0B6BDC); // admin web --brand
   static const cyan = Color(0xFF18C9F4);
   static const green = Color(0xFF35C759);
   static const lime = Color(0xFF9BEA2F);
@@ -13,9 +13,17 @@ class AppTheme {
   static const red = Color(0xFFE94B5F);
   static const ink = Color(0xFF17213A);
   static const muted = Color(0xFF667085);
-  static const background = Color(0xFFF7F9FC);
+  static const background = Color(0xFFF5F7FB); // admin web --bg
   static const surface = Colors.white;
-  static const danger = Color(0xFFD92D20);
+  static const danger = Color(0xFFC4302B); // admin web --danger
+  static const success = Color(0xFF12805C);
+  static const warning = Color(0xFFA8620A);
+  static const border = Color(0xFFE2E7F0);
+  static const text2 = Color(0xFF4B5A71);
+  static const brand50 = Color(0xFFE8F1FD);
+  static const success50 = Color(0xFFE5F5EF);
+  static const danger50 = Color(0xFFFCEBEA);
+  static const warning50 = Color(0xFFFDF3E2);
 
   // Backward-compatible aliases used by the existing feature screens.
   static const primary = blue;
@@ -49,7 +57,10 @@ class AppTheme {
         elevation: 0,
         color: surface,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: border),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
