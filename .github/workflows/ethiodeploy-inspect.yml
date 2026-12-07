@@ -1,0 +1,35 @@
+name: EthioDeploy inspect (read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        default: bw-familly
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      ETHIODEPLOY_TOKEN: ${{ secrets.ETHIODEPLOY_TOKEN }}
+      PROJECT: ${{ github.event.inputs.project }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Inspect (names and status only, never values)
+        run: |
+          [ -n "$ETHIODEPLOY_TOKEN" ] || { echo "::error::ETHIODEPLOY_TOKEN secret is missing"; exit 1; }
+          npm i -g ethiodeploy >/dev/null 2>&1
+          ethiodeploy --version || true
+          ethiodeploy login --token "$ETHIODEPLOY_TOKEN" >/dev/null && echo "login ok"
+          ethiodeploy whoami
+          echo "== help =="; ethiodeploy --help 2>&1 | head -60
+          for c in addons addon db database services; do echo "== help $c =="; ethiodeploy $c --help 2>&1 | head -25; done
+          echo "== projects =="; ethiodeploy projects 2>&1 | head -20
+          echo "== status =="; ethiodeploy status -p "$PROJECT" 2>&1 | grep -viE "secret|password|token|postgres://|postgresql://" | head -40
+          echo "== env names =="; ethiodeploy env ls -p "$PROJECT" --json 2>&1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const a=Array.isArray(j)?j:(j.vars||j.env||j.data||j.items||[]);console.log(a.map(v=>(v.key||v.name)+(v.source?" ("+v.source+")":"")).join("\n")||Object.keys(j))}catch(e){console.log("unparsed:",s.replace(/=[^\s"]+/g,"=***").slice(0,500))}})'
+          echo "== deployments =="; ethiodeploy deployments -p "$PROJECT" 2>&1 | head -10
