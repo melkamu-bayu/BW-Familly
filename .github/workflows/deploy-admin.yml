@@ -18,8 +18,6 @@ jobs:
     defaults:
       run:
         working-directory: assetflow-admin
-    env:
-      VITE_API_BASE_URL: https://assetflow-api.melkamubayu2.workers.dev/api/v1
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
@@ -32,5 +30,17 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::CLOUDFLARE_API_TOKEN secret is missing"; exit 1; }
-          npx --yes wrangler@3 pages project create assetflow-admin --production-branch master || true
-          npx --yes wrangler@3 pages deploy dist --project-name assetflow-admin --branch master
+          # wrangler.toml supplies the project name, output dir and the
+          # service binding to the API Worker used by functions/api.
+          npx --yes wrangler@4 pages deploy --branch master
+      - name: Verify same-origin API through the admin domain
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            if curl -sS -o /dev/null -w "%{http_code}" -X POST -H 'Content-Type: application/json' \
+                 -d '{"email":"deploy-check-nobody@example.com","password":"x"}' \
+                 https://assetflow-admin.pages.dev/api/v1/auth/login | grep -q 401; then
+              echo "Proxy OK"; exit 0
+            fi
+          done
+          echo "::error::admin /api proxy is not answering"; exit 1

@@ -38,6 +38,12 @@ test('CORS allows the admin origin', async ({ request }) => {
   expect(r.headers()['access-control-allow-origin']).toBeTruthy();
 });
 
+test('admin domain proxies the API same-origin', async ({ request }) => {
+  const r = await request.post(`${ADMIN}/api/v1/auth/login`, { data: { email: 'smoke-test-nobody@example.com', password: 'x' } });
+  expect(r.status()).toBe(401);
+  expect((await r.json()).error).toBe('Invalid credentials');
+});
+
 test('admin site loads with security headers and reaches the API', async ({ page, request }) => {
   const res = await request.get(ADMIN);
   expect(res.status()).toBe(200);

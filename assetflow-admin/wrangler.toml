@@ -1,0 +1,10 @@
+# Cloudflare Pages project config (used by `wrangler pages deploy`).
+name = "assetflow-admin"
+pages_build_output_dir = "dist"
+compatibility_date = "2024-11-01"
+
+# /api/* is proxied to the API Worker through this binding
+# (see functions/api/[[path]].ts).
+[[services]]
+binding = "API"
+service = "assetflow-api"

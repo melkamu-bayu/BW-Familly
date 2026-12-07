@@ -7,9 +7,12 @@
  *   so parallel refreshes would look like token theft and revoke every session.
  */
 
-export const API_BASE_URL: string =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
-  'https://assetflow-api.melkamubayu2.workers.dev/api/v1';
+/**
+ * Production default is same-origin ("/api/v1"): Cloudflare Pages proxies it
+ * to the API Worker (functions/api/[[path]].ts). Override with
+ * VITE_API_BASE_URL (e.g. http://localhost:8000/api/v1 for local dev).
+ */
+export const API_BASE_URL: string = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api/v1';
 
 const REFRESH_KEY = 'assetflow.refresh';
 
@@ -84,7 +87,7 @@ async function doRefresh(): Promise<boolean> {
   const refresh = tokens.refresh;
   if (!refresh) return false;
   try {
-    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+    const res = await fetch(buildUrl('/auth/refresh'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: refresh }),
@@ -110,7 +113,8 @@ export function refreshSession(): Promise<boolean> {
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 export function buildUrl(path: string, query?: Query): string {
-  const url = new URL(`${API_BASE_URL}${path}`);
+  const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+  const url = new URL(`${API_BASE_URL}${path}`, base);
   if (query) {
     for (const [k, v] of Object.entries(query)) {
       if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
