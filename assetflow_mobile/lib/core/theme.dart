@@ -91,7 +91,7 @@ class AppTheme {
         backgroundColor: Colors.white,
         elevation: 8,
         height: 72,
-        indicatorColor: blue.withOpacity(.10),
+        indicatorColor: blue.withValues(alpha: .10),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(

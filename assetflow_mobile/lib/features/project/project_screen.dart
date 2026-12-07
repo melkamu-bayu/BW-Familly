@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api_client.dart';
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../core/validation/validators.dart';
 import '../../data/api.dart';
 import '../../data/entities.dart';
@@ -54,28 +55,37 @@ class ProjectScreen extends ConsumerWidget {
               title: d.name,
               trailing: StatusPill(d.status),
               child: canUpdate
-                  ? DropdownButtonFormField<String>(
-                      value: projectStatuses.contains(d.status) ? d.status : null,
-                      decoration: const InputDecoration(labelText: 'Change status', isDense: true),
-                      items: [for (final s in projectStatuses) DropdownMenuItem(value: s, child: Text(Fmt.humanize(s)))],
-                      onChanged: (s) async {
-                        if (s == null || s == d.status) return;
-                        final ok = await confirmAction(context,
-                            title: 'Change project status?',
-                            message: 'Set the project status to ${Fmt.humanize(s)}? The change is recorded in the audit trail.',
-                            confirmLabel: 'Change');
-                        if (!ok) {
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: PopupMenuButton<String>(
+                        tooltip: 'Change status',
+                        itemBuilder: (_) => [
+                          for (final s in projectStatuses)
+                            if (s != d.status) PopupMenuItem(value: s, child: Text(Fmt.humanize(s))),
+                        ],
+                        onSelected: (s) async {
+                          final ok = await confirmAction(context,
+                              title: 'Change project status?',
+                              message: 'Set the project status to ${Fmt.humanize(s)}? The change is recorded in the audit trail.',
+                              confirmLabel: 'Change');
+                          if (!ok) return;
+                          try {
+                            await Api.patch('/projects/gold-mining/status', {'status': s});
+                            if (context.mounted) showSnack(context, 'Project status updated');
+                          } catch (e) {
+                            if (context.mounted) showSnack(context, describeApiError(e), error: true);
+                          }
                           ref.invalidate(projectDashboardProvider);
-                          return;
-                        }
-                        try {
-                          await Api.patch('/projects/gold-mining/status', {'status': s});
-                          if (context.mounted) showSnack(context, 'Project status updated');
-                        } catch (e) {
-                          if (context.mounted) showSnack(context, describeApiError(e), error: true);
-                        }
-                        ref.invalidate(projectDashboardProvider);
-                      },
+                        },
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 6),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.swap_horiz, size: 18, color: AppTheme.blue),
+                            SizedBox(width: 6),
+                            Text('Change status', style: TextStyle(color: AppTheme.blue, fontWeight: FontWeight.w600)),
+                          ]),
+                        ),
+                      ),
                     )
                   : Text('Status: ${Fmt.humanize(d.status)}'),
             ),
@@ -148,7 +158,8 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });
@@ -163,7 +174,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FormErrorBanner(_error),
         FieldGap(DropdownButtonFormField<String>(
-          value: _type,
+          initialValue: _type,
           decoration: const InputDecoration(labelText: 'Type'),
           items: const [
             DropdownMenuItem(value: 'investment', child: Text('Investment')),
@@ -173,7 +184,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
           onChanged: (v) => setState(() => _type = v!),
         )),
         FieldGap(DropdownButtonFormField<String>(
-          value: _category,
+          initialValue: _category,
           decoration: const InputDecoration(labelText: 'Category'),
           items: [for (final c in projectCategories) DropdownMenuItem(value: c, child: Text(Fmt.humanize(c)))],
           onChanged: (v) => setState(() => _category = v!),
@@ -181,7 +192,7 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
         FieldGap(TextFormField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount (ETB)'), validator: Validators.amount)),
         DateField(label: 'Date', value: _date, onChanged: (d) => setState(() => _date = d)),
         FieldGap(DropdownButtonFormField<String?>(
-          value: _accountId,
+          initialValue: _accountId,
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'Account (optional)', helperText: 'Choose one if cash actually moved'),
           items: [

@@ -41,7 +41,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
         Row(children: [
           Expanded(
             child: DropdownButtonFormField<String?>(
-              value: _q.entityType,
+              initialValue: _q.entityType,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Entity', isDense: true),
               items: [
@@ -54,7 +54,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
           const Gap(8),
           Expanded(
             child: DropdownButtonFormField<String?>(
-              value: _q.action,
+              initialValue: _q.action,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Action', isDense: true),
               items: [

@@ -279,7 +279,8 @@ class _ProductFormState extends State<_ProductForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });
@@ -288,7 +289,7 @@ class _ProductFormState extends State<_ProductForm> {
 
   @override
   Widget build(BuildContext context) {
-    final numKb = const TextInputType.numberWithOptions(decimal: true);
+    const numKb = TextInputType.numberWithOptions(decimal: true);
     return Form(
       key: _form,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -297,7 +298,7 @@ class _ProductFormState extends State<_ProductForm> {
         if (p == null) ...[
           FieldGap(TextFormField(controller: _sku, decoration: const InputDecoration(labelText: 'SKU (optional)'))),
           FieldGap(DropdownButtonFormField<String>(
-            value: _unit,
+            initialValue: _unit,
             decoration: const InputDecoration(labelText: 'Unit'),
             items: [for (final u in productUnits) DropdownMenuItem(value: u, child: Text(Fmt.humanize(u)))],
             onChanged: (v) => setState(() => _unit = v!),
@@ -350,7 +351,8 @@ class _PartyFormState extends State<_PartyForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });
@@ -472,7 +474,8 @@ class _OrderFormState extends ConsumerState<OrderForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });
@@ -487,13 +490,13 @@ class _OrderFormState extends ConsumerState<OrderForm> {
     final parties = ref.watch(isSale ? customersProvider : suppliersProvider).valueOrNull ?? const <Party>[];
     final accounts = (ref.watch(accountsProvider).valueOrNull ?? const <Account>[]).where((a) => a.active).toList();
     final total = isSale ? _subtotal - _d(_discount) : _subtotal;
-    final numKb = const TextInputType.numberWithOptions(decimal: true);
+    const numKb = TextInputType.numberWithOptions(decimal: true);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FormErrorBanner(_error),
       FieldGap(TextField(controller: _invoice, maxLength: 60, decoration: const InputDecoration(labelText: 'Invoice number', counterText: ''))),
       FieldGap(DropdownButtonFormField<String?>(
-        value: _partyId,
+        initialValue: _partyId,
         isExpanded: true,
         decoration: InputDecoration(labelText: isSale ? 'Customer (optional)' : 'Supplier'),
         items: [
@@ -503,7 +506,7 @@ class _OrderFormState extends ConsumerState<OrderForm> {
         onChanged: (v) => setState(() => _partyId = v),
       )),
       FieldGap(DropdownButtonFormField<String>(
-        value: _status,
+        initialValue: _status,
         decoration: const InputDecoration(labelText: 'Payment'),
         items: const [
           DropdownMenuItem(value: 'paid', child: Text('Paid now')),
@@ -513,7 +516,7 @@ class _OrderFormState extends ConsumerState<OrderForm> {
       )),
       if (_status == 'paid')
         FieldGap(DropdownButtonFormField<String>(
-          value: _accountId,
+          initialValue: _accountId,
           isExpanded: true,
           decoration: InputDecoration(labelText: isSale ? 'Received into' : 'Paid from'),
           items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.name))],
@@ -531,7 +534,8 @@ class _OrderFormState extends ConsumerState<OrderForm> {
               Row(children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    value: _lines[i].productId,
+                    key: ObjectKey(_lines[i]),
+                    initialValue: _lines[i].productId,
                     isExpanded: true,
                     decoration: InputDecoration(labelText: 'Product ${i + 1}', isDense: true),
                     items: [

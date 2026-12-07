@@ -116,7 +116,8 @@ class _PropertyFormState extends State<_PropertyForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });
@@ -147,7 +148,7 @@ class _PropertyFormState extends State<_PropertyForm> {
         )),
         if (p != null)
           FieldGap(DropdownButtonFormField<String>(
-            value: _status,
+            initialValue: _status,
             decoration: const InputDecoration(labelText: 'Occupancy'),
             items: const [
               DropdownMenuItem(value: 'vacant', child: Text('Vacant')),

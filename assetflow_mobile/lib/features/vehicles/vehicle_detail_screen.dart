@@ -166,7 +166,8 @@ class _MaintenanceFormState extends State<_MaintenanceForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });

@@ -75,7 +75,8 @@ class _VehicleFormState extends State<_VehicleForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });
@@ -94,7 +95,7 @@ class _VehicleFormState extends State<_VehicleForm> {
         if (v == null) ...[
           text(_name, 'Name / asset number', max: 150, validator: (x) => Validators.requiredText(x, field: 'Name')),
           FieldGap(DropdownButtonFormField<String>(
-            value: _category,
+            initialValue: _category,
             decoration: const InputDecoration(labelText: 'Category'),
             items: const [
               DropdownMenuItem(value: 'VEHICLES', child: Text('Vehicle')),
@@ -116,7 +117,7 @@ class _VehicleFormState extends State<_VehicleForm> {
         text(_driver, 'Driver / operator', max: 150),
         text(_mileage, 'Mileage (km)', keyboard: TextInputType.number, validator: (x) => double.tryParse((x ?? '').trim()) == null || double.parse(x!.trim()) < 0 ? 'Enter a number' : null),
         FieldGap(DropdownButtonFormField<String>(
-          value: _status,
+          initialValue: _status,
           decoration: const InputDecoration(labelText: 'Status'),
           items: [for (final s in vehicleStatuses) DropdownMenuItem(value: s, child: Text(s[0].toUpperCase() + s.substring(1)))],
           onChanged: (x) => setState(() => _status = x!),

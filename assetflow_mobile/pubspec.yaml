@@ -46,6 +46,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
   flutter_lints: ^4.0.0
   # In-memory SQLite for unit-testing the offline outbox without a device.
   sqflite_common_ffi: ^2.3.4

@@ -196,7 +196,8 @@ class _RentFormState extends ConsumerState<_RentForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });
@@ -212,14 +213,14 @@ class _RentFormState extends ConsumerState<_RentForm> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FormErrorBanner(_error),
         FieldGap(DropdownButtonFormField<DateTime>(
-          value: _month,
+          initialValue: _month,
           decoration: const InputDecoration(labelText: 'Billing month'),
           items: [for (final m in months) DropdownMenuItem(value: m, child: Text(Fmt.isoDate(m).substring(0, 7)))],
           onChanged: (v) => setState(() => _month = v!),
         )),
         if (widget.tenants.any((t) => t.active))
           FieldGap(DropdownButtonFormField<String?>(
-            value: _tenantId,
+            initialValue: _tenantId,
             decoration: const InputDecoration(labelText: 'Tenant (optional)'),
             items: [
               const DropdownMenuItem<String?>(value: null, child: Text('—')),
@@ -238,7 +239,7 @@ class _RentFormState extends ConsumerState<_RentForm> {
           value: accounts,
           loadingHeight: 56,
           builder: (list) => DropdownButtonFormField<String>(
-            value: _accountId,
+            initialValue: _accountId,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Received into'),
             items: [for (final a in list.where((a) => a.active)) DropdownMenuItem(value: a.id, child: Text(a.name))],
@@ -287,7 +288,8 @@ class _TenantFormState extends State<_TenantForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });

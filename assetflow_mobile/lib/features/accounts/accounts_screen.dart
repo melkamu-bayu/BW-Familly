@@ -161,7 +161,8 @@ class _AccountFormState extends State<_AccountForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });
@@ -178,7 +179,7 @@ class _AccountFormState extends State<_AccountForm> {
         FieldGap(TextFormField(controller: _name, maxLength: 100, decoration: const InputDecoration(labelText: 'Name', counterText: ''), validator: (v) => Validators.requiredText(v, field: 'Name'))),
         if (!editing)
           FieldGap(DropdownButtonFormField<String>(
-            value: _type,
+            initialValue: _type,
             decoration: const InputDecoration(labelText: 'Type'),
             items: [for (final t in ['cash', 'bank', 'mobile_money', 'other']) DropdownMenuItem(value: t, child: Text(Fmt.humanize(t)))],
             onChanged: (v) => setState(() => _type = v!),
@@ -196,14 +197,14 @@ class _AccountFormState extends State<_AccountForm> {
         )),
         if (!editing)
           FieldGap(DropdownButtonFormField<String>(
-            value: _currency,
+            initialValue: _currency,
             decoration: const InputDecoration(labelText: 'Currency'),
             items: const [DropdownMenuItem(value: 'ETB', child: Text('ETB')), DropdownMenuItem(value: 'USD', child: Text('USD')), DropdownMenuItem(value: 'EUR', child: Text('EUR'))],
             onChanged: (v) => setState(() => _currency = v!),
           )),
         if (editing)
           FieldGap(DropdownButtonFormField<String>(
-            value: _status,
+            initialValue: _status,
             decoration: const InputDecoration(labelText: 'Status'),
             items: const [DropdownMenuItem(value: 'active', child: Text('Active')), DropdownMenuItem(value: 'inactive', child: Text('Inactive'))],
             onChanged: (v) => setState(() => _status = v!),
@@ -251,7 +252,8 @@ class _TransferFormState extends State<_TransferForm> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() {
+      if (!mounted) return;
+      setState(() {
         _busy = false;
         _error = describeApiError(e);
       });
@@ -262,7 +264,7 @@ class _TransferFormState extends State<_TransferForm> {
   Widget build(BuildContext context) {
     final from = widget.accounts.firstWhere((a) => a.id == _from);
     DropdownButtonFormField<String> picker(String label, String value, ValueChanged<String> set) => DropdownButtonFormField<String>(
-          value: value,
+          initialValue: value,
           isExpanded: true,
           decoration: InputDecoration(labelText: label),
           items: [for (final a in widget.accounts) DropdownMenuItem(value: a.id, child: Text(a.name))],

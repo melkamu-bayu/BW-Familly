@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
@@ -40,6 +41,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     });
     _restoreSession();
   }
+
+  /// Starts in a fixed state without restoring a session (widget tests).
+  @visibleForTesting
+  AuthNotifier.withState(AuthState initial) : super(initial);
 
   StreamSubscription<void>? _expiredSub;
 

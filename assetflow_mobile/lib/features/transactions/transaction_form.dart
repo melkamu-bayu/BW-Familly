@@ -129,7 +129,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
           loadingHeight: 56,
           onRetry: () => ref.invalidate(businessUnitsProvider),
           builder: (list) => DropdownButtonFormField<String>(
-            value: list.any((u) => u.id == _unitId) ? _unitId : null,
+            initialValue: list.any((u) => u.id == _unitId) ? _unitId : null,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Business unit'),
             items: [for (final u in list) DropdownMenuItem(value: u.id, child: Text('${u.name} · ${u.categoryName}', overflow: TextOverflow.ellipsis))],
@@ -142,7 +142,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
           loadingHeight: 56,
           onRetry: () => ref.invalidate(accountsProvider),
           builder: (list) => DropdownButtonFormField<String>(
-            value: _accountId,
+            initialValue: _accountId,
             isExpanded: true,
             decoration: InputDecoration(labelText: widget.kind == 'revenue' ? 'Deposit to account' : 'Paid from account'),
             items: [
@@ -154,7 +154,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
           ),
         )),
         FieldGap(DropdownButtonFormField<String>(
-          value: _category,
+          initialValue: _category,
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'Category'),
           items: [for (final c in categories) DropdownMenuItem(value: c, child: Text(Fmt.humanize(c)))],

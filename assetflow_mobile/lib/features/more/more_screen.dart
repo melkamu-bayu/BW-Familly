@@ -112,9 +112,9 @@ class MoreScreen extends ConsumerWidget {
           ),
         ),
         const Gap(16),
-        Center(
+        const Center(
           child: Text('${AppConfig.appName} · v${AppConfig.appVersion}',
-              style: const TextStyle(color: AppTheme.text2, fontSize: 12)),
+              style: TextStyle(color: AppTheme.text2, fontSize: 12)),
         ),
         const Center(
           child: Padding(
