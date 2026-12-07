@@ -14,30 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
-      ETHIODEPLOY_TOKEN: ${{ secrets.ETHIODEPLOY_TOKEN }}
+      TOKEN: ${{ secrets.ETHIODEPLOY_TOKEN }}
       PROJECT: ${{ github.event.inputs.project }}
     steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Raw API check (status, server and first bytes only)
+      - name: Inspect via HTTP API (names and settings only, never secret values)
         run: |
-          for path in / /api/v1/whoami; do
-            curl -s -o /tmp/b -D /tmp/h -H "Authorization: Bearer $ETHIODEPLOY_TOKEN" -H "User-Agent: ethiodeploy-cli/0.2.0" -H "Accept: application/json" "https://ethiodeploy.com$path"
-            echo "== $path =="; grep -iE "^HTTP|^server:|^cf-ray|^cf-mitigated|^content-type" /tmp/h
-            head -c 300 /tmp/b | tr '\n' ' ' | sed "s/$ETHIODEPLOY_TOKEN/***/g"; echo
-          done
-          echo "runner IP country: $(curl -s https://ipinfo.io/country)"
-      - name: Inspect (names and status only, never values)
-        run: |
-          [ -n "$ETHIODEPLOY_TOKEN" ] || { echo "::error::ETHIODEPLOY_TOKEN secret is missing"; exit 1; }
-          npm i -g ethiodeploy >/dev/null 2>&1
-          ethiodeploy --version || true
-          ethiodeploy login --token "$ETHIODEPLOY_TOKEN" >/dev/null && echo "login ok"
-          ethiodeploy whoami
-          echo "== help =="; ethiodeploy --help 2>&1 | head -60
-          for c in addons addon db database services; do echo "== help $c =="; ethiodeploy $c --help 2>&1 | head -25; done
-          echo "== projects =="; ethiodeploy projects 2>&1 | head -20
-          echo "== status =="; ethiodeploy status -p "$PROJECT" 2>&1 | grep -viE "secret|password|token|postgres://|postgresql://" | head -40
-          echo "== env names =="; ethiodeploy env ls -p "$PROJECT" --json 2>&1 | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const a=Array.isArray(j)?j:(j.vars||j.env||j.data||j.items||[]);console.log(a.map(v=>(v.key||v.name)+(v.source?" ("+v.source+")":"")).join("\n")||Object.keys(j))}catch(e){console.log("unparsed:",s.replace(/=[^\s"]+/g,"=***").slice(0,500))}})'
-          echo "== deployments =="; ethiodeploy deployments -p "$PROJECT" 2>&1 | head -10
+          api() { curl -sS -H "Authorization: Bearer $TOKEN" -H "User-Agent: ethiodeploy-cli/0.2.0" -H "Accept: application/json" "https://ethiodeploy.com$1"; }
+          redact='walk(if type == "object" then with_entries(if (.key|test("value|secret|password|token|url|connection|dsn";"i")) and (.value|type=="string") then .value="***" else . end) else . end)'
+          echo "== projects =="; api /api/v1/projects | jq -c '[.. | objects | select(has("slug")) | {slug, name}]' 
+          echo "== project =="; api "/api/v1/projects/$PROJECT" | jq "$redact"
+          echo "== env names =="; api "/api/v1/projects/$PROJECT/env" | jq -c "$redact"
+          echo "== last deployments =="; api "/api/v1/projects/$PROJECT/deployments?limit=3" | jq -c '[.. | objects | select(has("status") and has("id")) | {id, status, branch, commitSha, url, createdAt}]'
