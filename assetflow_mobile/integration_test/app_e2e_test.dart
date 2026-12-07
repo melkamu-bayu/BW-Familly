@@ -20,9 +20,27 @@ Future<void> waitFor(WidgetTester tester, Finder finder, {Duration timeout = con
   throw TestFailure('Timed out waiting for $finder');
 }
 
+/// Pumps frames for [ms] so route and sheet transitions finish before the
+/// next tap (taps during a transition are absorbed).
+Future<void> idle(WidgetTester tester, [int ms = 1200]) async {
+  for (var i = 0; i < ms ~/ 100; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<void> waitGone(WidgetTester tester, Finder finder, {Duration timeout = const Duration(seconds: 30)}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 250));
+    if (finder.evaluate().isEmpty) return;
+  }
+  throw TestFailure('Still showing $finder');
+}
+
 Finder tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 
 Future<void> tapAndWait(WidgetTester tester, Finder target, Finder expected) async {
+  await idle(tester, 600);
   await tester.tap(target.first);
   await waitFor(tester, expected);
 }
@@ -48,6 +66,7 @@ void main() {
     // Assets → Vehicles (seeded fleet).
     await tapAndWait(tester, tab('Assets'), find.text('Vehicles & machines'));
     await tapAndWait(tester, find.text('Vehicles & machines'), find.byType(ListTile));
+    await idle(tester);
     await tester.pageBack();
     await waitFor(tester, find.text('Rental houses'));
 
@@ -62,20 +81,25 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Name'), accountName);
     await tester.enterText(find.widgetWithText(TextFormField, 'Opening balance'), '500');
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await idle(tester, 600);
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await waitGone(tester, find.widgetWithText(FilledButton, 'Save'));
     await waitFor(tester, find.text(accountName));
 
     // Back to More and sign out.
+    await idle(tester);
     await tester.pageBack();
-    await waitFor(tester, find.text('Cash & bank accounts'));
+    await waitGone(tester, find.text('Main Cash'));
+    await idle(tester);
     await tester.scrollUntilVisible(
       find.text('Sign out'),
       300,
       scrollable: find.descendant(of: find.byType(MoreScreen), matching: find.byType(Scrollable)).first,
     );
+    await idle(tester, 600);
     await tester.tap(find.text('Sign out').first);
     await waitFor(tester, find.widgetWithText(FilledButton, 'Sign out'));
+    await idle(tester, 600);
     await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
     await waitFor(tester, find.text('Sign In'));
   });
