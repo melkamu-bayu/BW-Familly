@@ -91,7 +91,13 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                   onPressed: _q.page > 1 ? () => setState(() => _q = (entityType: _q.entityType, action: _q.action, page: _q.page - 1)) : null,
                   icon: const Icon(Icons.chevron_left),
                 ),
-                Text('Page ${_q.page} of ${pages < 1 ? 1 : pages} · ${r.total} entries', style: const TextStyle(color: AppTheme.text2)),
+                Flexible(
+                  child: Text(
+                    'Page ${_q.page} of ${pages < 1 ? 1 : pages} · ${r.total} ${r.total == 1 ? 'entry' : 'entries'}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppTheme.text2),
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Next page',
                   onPressed: _q.page < pages ? () => setState(() => _q = (entityType: _q.entityType, action: _q.action, page: _q.page + 1)) : null,

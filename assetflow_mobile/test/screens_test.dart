@@ -79,7 +79,8 @@ void main() {
       ..on('GET /accounts', []);
     await pumpScreen(tester, const TransactionsScreen(), api, user: testUser(role: 'viewer', permissions: ['revenue:read', 'expense:read']));
 
-    expect(find.text('ETB 15,000.00'), findsOneWidget);
+    expect(find.text('+ETB 15,000.00'), findsOneWidget);
+    expect(find.text('1 entry on this page · ETB 15,000.00'), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
   });
 
@@ -159,6 +160,6 @@ void main() {
     });
     await pumpScreen(tester, const AuditScreen(), api);
     expect(find.text('Vehicle · Update'), findsOneWidget);
-    expect(find.textContaining('1 entries'), findsOneWidget);
+    expect(find.textContaining('1 entry'), findsOneWidget);
   });
 }

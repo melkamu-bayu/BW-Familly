@@ -44,7 +44,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   /// Starts in a fixed state without restoring a session (widget tests).
   @visibleForTesting
-  AuthNotifier.withState(AuthState initial) : super(initial);
+  AuthNotifier.withState(super.initial);
 
   StreamSubscription<void>? _expiredSub;
 

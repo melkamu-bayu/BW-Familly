@@ -107,7 +107,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text('${list.length} entries on this page · ${Fmt.money(total)}', style: const TextStyle(color: AppTheme.text2)),
+                child: Text('${list.length} ${list.length == 1 ? 'entry' : 'entries'} on this page · ${Fmt.money(total)}', style: const TextStyle(color: AppTheme.text2)),
               ),
               Card(
                 child: Column(children: [
