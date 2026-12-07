@@ -59,7 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Ask your AssetFlow administrator to reset your password from the admin console.',
+          'Ask your BwFamilly Asset Manager administrator to reset your password from the admin console.',
         ),
       ),
     );
@@ -149,9 +149,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: 14),
 
         const Text(
-          'AssetFlow',
+          'BwFamilly Asset Manager',
+          textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 32,
+            fontSize: 26,
             fontWeight: FontWeight.w900,
             letterSpacing: -0.8,
             color: AppTheme.navy,

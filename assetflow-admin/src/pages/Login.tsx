@@ -38,7 +38,7 @@ export default function Login() {
       <section className="login-hero">
         <div className="brand" style={{ padding: 0 }}>
           <img src="/logo.png" alt="" />
-          <strong>AssetFlow</strong>
+          <strong>BwFamilly Asset Manager</strong>
         </div>
         <div>
           <h1>Run every vehicle, house, shop and project from one console.</h1>
@@ -48,13 +48,13 @@ export default function Login() {
             <li>Role-based access with a full audit trail</li>
           </ul>
         </div>
-        <small style={{ color: '#8ea3c6' }}>Same data as the AssetFlow mobile app.</small>
+        <small style={{ color: '#8ea3c6' }}>Same data as the BwFamilly Asset Manager mobile app.</small>
       </section>
       <section className="login-panel">
         <form className="login-card stack" onSubmit={submit} noValidate>
           <div>
             <h2>Sign in</h2>
-            <p className="muted" style={{ margin: 0 }}>Use your AssetFlow account.</p>
+            <p className="muted" style={{ margin: 0 }}>Use your BwFamilly Asset Manager account.</p>
           </div>
           {error && <div className="alert error" role="alert">{error}</div>}
           <Field label="Email">
@@ -67,7 +67,7 @@ export default function Login() {
             {busy ? <span className="spinner" /> : 'Sign in'}
           </button>
           <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
-            Forgot your password? Ask an AssetFlow administrator to reset it under Users &amp; Roles.
+            Forgot your password? Ask an administrator to reset it under Users &amp; Roles.
           </p>
         </form>
       </section>

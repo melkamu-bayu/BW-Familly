@@ -42,7 +42,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
       final canCheck = await _localAuth.canCheckBiometrics;
       if (!canCheck) return;
       final authenticated = await _localAuth.authenticate(
-        localizedReason: 'Unlock AssetFlow',
+        localizedReason: 'Unlock BwFamilly Asset Manager',
         options: const AuthenticationOptions(biometricOnly: true, stickyAuth: true),
       );
       if (authenticated) widget.onUnlocked();

@@ -76,7 +76,7 @@ function messageFrom(body: unknown, status: number): string {
     }
     if (typeof b.detail === 'string') return b.detail;
   }
-  if (status === 0) return 'Cannot reach the AssetFlow server. Check your connection.';
+  if (status === 0) return 'Cannot reach the BwFamilly Asset Manager server. Check your connection.';
   if (status === 403) return 'You do not have permission to do this.';
   if (status === 404) return 'Not found.';
   if (status >= 500) return 'The server had a problem. Please try again.';

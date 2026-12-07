@@ -181,7 +181,7 @@ class NavShell extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Add to AssetFlow',
+                  'Add to BwFamilly Asset Manager',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
