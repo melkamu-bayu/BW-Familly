@@ -87,12 +87,19 @@ async function doRefresh(): Promise<boolean> {
   const refresh = tokens.refresh;
   if (!refresh) return false;
   try {
-    const res = await fetch(buildUrl('/auth/refresh'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refresh }),
-    });
-    if (!res.ok) return false;
+    let res: Response | null = null;
+    // A busy server (5xx) is not a rejected session: retry before giving up,
+    // so reloading the page doesn't sign the user out.
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      res = await fetch(buildUrl('/auth/refresh'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refresh }),
+      });
+      if (res.status < 500) break;
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+    if (!res || !res.ok) return false;
     const data = (await res.json()) as { access_token: string; refresh_token: string };
     tokens.set(data.access_token, data.refresh_token);
     return true;
@@ -150,7 +157,7 @@ export async function request<T = unknown>(path: string, opts: RequestOptions = 
   // keys, so a short retry is safe.
   const sendWithWake = async (): Promise<Response> => {
     let r = await send();
-    for (let attempt = 1; r.status === 503 && attempt <= 2; attempt++) {
+    for (let attempt = 1; r.status === 503 && attempt <= 3; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
       r = await send();
     }

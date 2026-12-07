@@ -6,7 +6,7 @@
  * Original headers (incl. CF-Connecting-IP used for rate limiting) are kept.
  *
  * On the Cloudflare Free plan a cold Python isolate can exceed the CPU limit
- * (error 1102). The proxy retries such platform failures once; every money
+ * (error 1102). The proxy retries such platform failures (up to 4 attempts); every money
  * write carries an idempotency key, so a retry cannot double-post. If it
  * still fails, the browser gets a JSON error instead of a bare HTML page.
  */
@@ -36,13 +36,14 @@ export const onRequest = async ({ request, env }: { request: Request; env: Env }
   const send = () =>
     env.API.fetch(new Request(target, { method: request.method, headers: request.headers, body, redirect: 'manual' }));
 
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       const res = await send();
       if (!isPlatformFailure(res)) return res;
     } catch {
-      /* platform exception: retry once */
+      /* platform exception: retry */
     }
+    if (attempt < 4) await new Promise((r) => setTimeout(r, 250 * attempt));
   }
   return json(503, BUSY);
 };
