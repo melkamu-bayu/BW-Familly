@@ -86,3 +86,11 @@ cd assetflow_mobile && flutter run --dart-define=API_BASE_URL=http://10.0.2.2:80
 - `wrangler deploy` replaces dashboard-only Worker variables. `ENVIRONMENT` is now declared in `wrangler.jsonc` and `keep_vars` is on. Secrets (`JWT_SECRET_KEY`) are unaffected.
 - Neon auto-suspends idle compute: the first request after idle may get `503`; clients retry automatically.
 - Tools: *Inspect production schema (read-only)* and *Production smoke test (read-only)* workflows can be run at any time.
+
+## 8. EthioDeploy (current production, from 2026-12-08)
+
+- **URL:** https://bw-familly.ethiodeploy.app (admin website at `/`, API at `/api/v1`, mobile app default).
+- One service built from the root `Dockerfile` (admin site + API). Every push to `master` auto-deploys; *Deploy to EthioDeploy* runs it on demand and sets variables through EthioDeploy's HTTP API (their Node CLI is blocked by bot protection from CI runners).
+- Variables: `JWT_SECRET_KEY` (generated once, sensitive), `DATABASE_URL`, `ENVIRONMENT=production`. EthioDeploy routes traffic to `PORT` 3000.
+- Database: currently the Neon database (`database=neon`). To move to EthioDeploy's own Postgres: add it in the project's **Addons** tab, delete the manual `DATABASE_URL` variable, then run *Deploy to EthioDeploy* with `database=addon` — the first start copies all data from Neon (`SOURCE_DATABASE_URL`, insert-only, skipped once users exist).
+- Rollback: EthioDeploy keeps the previous container live if a new one fails its health check; to roll back a bad release, revert the commit on `master` (auto-deploys). The Cloudflare deployment remains available as a fallback.
