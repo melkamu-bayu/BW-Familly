@@ -1,16 +1,17 @@
-# AssetFlow (BW-Familly)
+# BwFamilly Asset Manager (AssetFlow)
 
 Business, revenue and expense management for a family business portfolio — vehicles, heavy machines, rental houses, a construction-materials shop and a gold-mining project — with one shared ledger.
 
 | Component | Folder | Stack | Production |
 |---|---|---|---|
-| API | `assetflow-backend/` | FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL | Cloudflare Python Worker → Hyperdrive → Neon: `https://assetflow-api.melkamubayu2.workers.dev` |
-| Mobile app | `assetflow_mobile/` | Flutter · Riverpod · Dio · SQLite outbox | APK/AAB from GitHub Actions (*Mobile CI*) |
-| Admin web | `assetflow-admin/` | React 18 · TypeScript · Vite · TanStack Query | Cloudflare Pages (`assetflow-admin`) via *Deploy admin web* |
+| API | `assetflow-backend/` | FastAPI · SQLAlchemy 2 · Alembic · PostgreSQL | EthioDeploy: `https://bw-familly.ethiodeploy.app/api/v1` (Cloudflare Worker kept as fallback) |
+| Mobile app | `assetflow_mobile/` | Flutter · Riverpod · go_router · Dio · SQLite outbox | APK/AAB from GitHub Actions (*Mobile CI*) — see [mobile audit](docs/MOBILE_AUDIT.md) |
+| Admin web | `assetflow-admin/` | React 18 · TypeScript · Vite · TanStack Query | Served by the API at `https://bw-familly.ethiodeploy.app/` |
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE_SCHEMA.md) · [API](docs/API_DOCUMENTATION.md)
+- [Mobile audit & admin/mobile feature matrix](docs/MOBILE_AUDIT.md)
 - [Deployment guide](docs/DEPLOYMENT_GUIDE.md) · [Testing report](docs/TESTING_REPORT.md) · [Security report](docs/SECURITY_REPORT.md) · [Changelog](CHANGELOG.md)
 
 ## Quick start (local)
@@ -36,10 +37,12 @@ Local development login: `admin@assetflow.app` / `ChangeMe123!` (development onl
 cd assetflow-backend && pip install -r requirements-dev.txt && pytest          # needs Postgres (TEST_DATABASE_URL)
 cd assetflow-admin && npm test && npx playwright test                           # E2E needs the API on :8000
 cd assetflow_mobile && flutter analyze && flutter test
+# Mobile E2E on an emulator (API on the host at :8000)
+flutter test integration_test --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1 --dart-define=E2E_PASSWORD=ChangeMe123!
 ```
 
 CI runs all of these on every pull request (`.github/workflows/`).
 
 ## Deploying
 
-Merge to `master` with green CI, then run *Deploy backend* (applies Neon migrations first, then the Worker) and *Deploy admin web* from the Actions tab. Required secrets and the full checklist, including rollback, are in the [deployment guide](docs/DEPLOYMENT_GUIDE.md).
+Merging to `master` auto-deploys the API and admin web to EthioDeploy (single service built from the root `Dockerfile`); run *Production smoke* (target `ethiodeploy`) afterwards. The Cloudflare workflows remain as a fallback. Secrets and rollback are in the [deployment guide](docs/DEPLOYMENT_GUIDE.md).

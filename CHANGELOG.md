@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.0 — 2026-12-08 (mobile, branch `mobile-v2`)
+
+### Added
+- Mobile app redeveloped as a full companion to the admin web: five-tab layout (Home, Money, Assets, Reports, More) in the admin web's colours.
+- Transactions list with unit/category/date filters, paging and delete; account create/edit and transfer history; vehicle/machine registration and edit with document-expiry warnings; maintenance log; rental house add/edit, rent history, tenants; shop products (add/edit, low-stock filter), multi-line sales and purchases, sales/purchase history, suppliers and customers; gold project entries and status; reports with date presets/custom range (P&L, by asset, cash flow, receivables, payables); notification "run checks"; audit trail with before/after values.
+- Permission-aware UI from `/auth/me` permissions (`resource:action`).
+- Tests: fake-API widget tests, entity unit tests and an emulator E2E job against a real API + Postgres; CI builds debug, profile and release and checks the release binary for dev URLs.
+
+### Fixed
+- Default API URL pointed at the retired Cloudflare Worker; now `https://bw-familly.ethiodeploy.app/api/v1`.
+- Write actions were shown to read-only roles; sale/purchase forms lacked stock and discount checks and hid the server's error.
+- App rendered the dashboard before the session was restored (now a splash route).
+- Audit pager overflowed on 360 dp screens.
+
+### Removed
+- Old screens, providers and duplicate model classes (`home_models.dart`, `data_providers.dart`, nav shell, back-button map).
+
 ## 1.1.0 — 2026-12-06 (branch `assetflow-hardening`)
 
 ### Fixed — critical/high
