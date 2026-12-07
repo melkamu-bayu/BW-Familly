@@ -1,0 +1,59 @@
+name: Production probe (read-only diagnostics)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tail_seconds:
+        description: Seconds to stream Worker logs while probing
+        default: "90"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      API: https://assetflow-api.melkamubayu2.workers.dev
+      ORIGIN: https://assetflow-admin.pages.dev
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Stream Worker logs (errors, exceptions, CPU/time limits)
+        working-directory: assetflow-backend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          nohup timeout ${{ github.event.inputs.tail_seconds }} npx --yes wrangler@4 tail assetflow-api --format json > /tmp/tail.json 2>/tmp/tail.err &
+          sleep 15
+      - name: Timed requests (no real accounts used)
+        run: |
+          t() { curl -s -o /tmp/body -w "%{http_code}  total=%{time_total}s  $1\n" "${@:2}"; head -c 200 /tmp/body; echo; }
+          for i in 1 2 3; do
+            t "GET /health" "$API/health"
+            t "GET /health/ready" "$API/health/ready"
+            t "OPTIONS login preflight" -X OPTIONS -H "Origin: $ORIGIN" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type" "$API/api/v1/auth/login"
+            t "POST login (unknown user)" -X POST -H "Origin: $ORIGIN" -H "Content-Type: application/json" -d '{"email":"probe-nobody@example.com","password":"wrong-password"}' "$API/api/v1/auth/login"
+            curl -s -D - -o /dev/null -X POST -H "Origin: $ORIGIN" -H "Content-Type: application/json" -d '{"email":"probe-nobody@example.com","password":"x"}' "$API/api/v1/auth/login" | grep -i "access-control-allow-origin\|^HTTP"
+            sleep 5
+          done
+      - name: Worker log summary
+        if: always()
+        run: |
+          sleep 60
+          echo "--- tail stderr ---"; tail -5 /tmp/tail.err || true
+          node -e '
+            const fs=require("fs"); const raw=fs.readFileSync("/tmp/tail.json","utf8");
+            const evs=[]; let depth=0, start=-1;
+            for (let i=0;i<raw.length;i++){ if(raw[i]=="{"){ if(depth++==0) start=i; } else if(raw[i]=="}"){ if(--depth==0){ try{evs.push(JSON.parse(raw.slice(start,i+1)))}catch{} } } }
+            console.log("events:", evs.length);
+            for (const e of evs){
+              const r=e.event&&e.event.request||{}; const resp=e.event&&e.event.response||{};
+              console.log(e.outcome, resp.status??"-", r.method??"", (r.url||"").replace(/\?.*/,""), "cpu="+(e.cpuTime??"?")+"ms", "wall="+(e.wallTime??"?")+"ms");
+              for (const x of (e.exceptions||[])) console.log("   EXCEPTION:", x.name, String(x.message).slice(0,300));
+              for (const l of (e.logs||[])) { const m=JSON.stringify(l.message).slice(0,300); if(/error|exception|traceback|warn/i.test(m)) console.log("   LOG:", m); }
+            }'
