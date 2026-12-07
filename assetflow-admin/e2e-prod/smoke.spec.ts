@@ -60,5 +60,6 @@ test('admin site loads with security headers and reaches the API', async ({ page
   await page.getByRole('button', { name: 'Sign in' }).click();
   // A 401 message (not "cannot reach the server") proves browser -> CORS -> API -> DB works.
   await expect(page.getByRole('alert')).toContainText('Incorrect email or password', { timeout: 15_000 });
-  expect(errors.filter((e) => /Content Security Policy|CORS/i.test(e))).toEqual([]);
+  // Hosting networks may inject analytics beacons; the CSP blocking those is intended.
+  expect(errors.filter((e) => /Content Security Policy|CORS/i.test(e) && !/cloudflareinsights/.test(e))).toEqual([]);
 });
