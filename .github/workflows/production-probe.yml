@@ -43,6 +43,9 @@ jobs:
             t "OPTIONS login preflight" -X OPTIONS -H "Origin: $ORIGIN" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type" "$API/api/v1/auth/login"
             t "POST login (unknown user)" -X POST -H "Origin: $ORIGIN" -H "Content-Type: application/json" -d '{"email":"probe-nobody@example.com","password":"wrong-password"}' "$API/api/v1/auth/login"
             curl -s -D - -o /dev/null -X POST -H "Origin: $ORIGIN" -H "Content-Type: application/json" -d '{"email":"probe-nobody@example.com","password":"x"}' "$API/api/v1/auth/login" | grep -i "access-control-allow-origin\|^HTTP"
+            t "POST login via admin proxy (unknown user)" -X POST -H "Content-Type: application/json" -d '{"email":"probe-nobody@example.com","password":"wrong-password"}' "$ORIGIN/api/v1/auth/login"
+            t "POST refresh via admin proxy (bogus token)" -X POST -H "Content-Type: application/json" -d '{"refresh_token":"bogus"}' "$ORIGIN/api/v1/auth/refresh"
+            t "GET me via admin proxy (no token)" "$ORIGIN/api/v1/auth/me"
             sleep 5
           done
       - name: Worker log summary
