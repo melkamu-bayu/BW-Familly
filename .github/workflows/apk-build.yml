@@ -82,8 +82,27 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE_BASE64 not set - release build is signed with the debug key (not Play Store ready)."
           fi
 
+      - name: Build debug and profile APKs (compile check for every mode)
+        run: |
+          flutter build apk --debug --dart-define=API_BASE_URL="$API_BASE_URL"
+          flutter build apk --profile --dart-define=API_BASE_URL="$API_BASE_URL"
+
       - name: Build release APK
         run: flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Release binary contains the production API and no dev endpoints
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          rm -rf /tmp/apk && mkdir /tmp/apk && unzip -q "$APK" -d /tmp/apk
+          SO=$(ls /tmp/apk/lib/arm64-v8a/libapp.so)
+          strings "$SO" | grep -qF "$API_BASE_URL" || { echo "::error::API URL missing from release binary"; exit 1; }
+          if strings "$SO" | grep -E 'https?://(10\.0\.2\.2|127\.0\.0\.1|localhost)'; then
+            echo "::error::Local/emulator URL found in release binary"; exit 1
+          fi
+          if grep -q 'usesCleartextTraffic="true"' android/app/src/main/AndroidManifest.xml; then
+            echo "::error::Cleartext traffic enabled in the release manifest"; exit 1
+          fi
+          echo "Release binary OK: $API_BASE_URL"
 
       - name: Build release App Bundle
         run: flutter build appbundle --release --dart-define=API_BASE_URL="$API_BASE_URL"
@@ -111,3 +130,78 @@ jobs:
           name: AssetFlow-release-aab
           path: assetflow_mobile/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+  android-e2e:
+    name: Emulator end-to-end (real API + Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: assetflow
+          POSTGRES_PASSWORD: assetflow
+          POSTGRES_DB: assetflow
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U assetflow" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Throwaway CI-only values for the disposable database in this job.
+      DATABASE_URL: postgresql+psycopg2://assetflow:assetflow@localhost:5432/assetflow
+      JWT_SECRET_KEY: ci-only-secret-0123456789abcdef0123456789abcdef
+      SEED_ADMIN_PASSWORD: Ci-Only-E2E-Pass-2026
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Start API on the host (reachable from the emulator as 10.0.2.2)
+        working-directory: assetflow-backend
+        run: |
+          pip install -q -r requirements.txt
+          alembic upgrade head
+          python -m app.seed
+          nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health/ready && break; sleep 1; done
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Resolve dependencies
+        working-directory: assetflow_mobile
+        run: flutter pub get
+      - name: Run integration tests on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: assetflow_mobile
+          script: flutter test integration_test --reporter expanded --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1 --dart-define=E2E_EMAIL=admin@assetflow.app --dart-define=E2E_PASSWORD=$SEED_ADMIN_PASSWORD
+      - name: Verify the account the app created exists server-side
+        run: |
+          TOKEN=$(curl -sf -X POST http://127.0.0.1:8000/api/v1/auth/login -H 'Content-Type: application/json' \
+            -d "{\"email\":\"admin@assetflow.app\",\"password\":\"$SEED_ADMIN_PASSWORD\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+          curl -sf http://127.0.0.1:8000/api/v1/accounts -H "Authorization: Bearer $TOKEN" | python3 -c '
+          import sys, json
+          d = json.load(sys.stdin); items = d["items"] if isinstance(d, dict) else d
+          names = [a["name"] for a in items]
+          assert any(n.startswith("E2E Petty Cash") for n in names), names
+          print("Server has the account created on the device:", [n for n in names if n.startswith("E2E")])'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-e2e-api-log
+          path: /tmp/api.log
