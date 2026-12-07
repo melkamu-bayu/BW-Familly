@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/dist
+**/build
+assetflow_mobile
+docs
+**/.env
+**/test-results
+**/playwright-report

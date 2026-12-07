@@ -130,3 +130,44 @@ def readiness_check(db: Session = Depends(get_db)):
     db.execute(text("SELECT 1"))
     revision = db.execute(text("SELECT version_num FROM alembic_version")).scalar_one_or_none()
     return {"status": "ready", "database": "ok", "schema_revision": revision, "version": settings.APP_VERSION}
+
+
+# ---------------------------------------------------------------------------
+# Admin web console (single-service deployments, e.g. EthioDeploy).
+# When ADMIN_STATIC_DIR points at the built assetflow-admin `dist/`, the API
+# also serves the admin site from the same origin, so the browser calls
+# /api/v1 directly (no CORS, no second host).
+# ---------------------------------------------------------------------------
+import os  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from fastapi.responses import FileResponse  # noqa: E402
+
+ADMIN_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+    "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+)
+_admin_dir = os.environ.get("ADMIN_STATIC_DIR")
+ADMIN_ROOT = Path(_admin_dir).resolve() if _admin_dir else None
+
+if ADMIN_ROOT is not None and (ADMIN_ROOT / "index.html").is_file():
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/{path:path}", include_in_schema=False)
+    def admin_site(path: str = ""):
+        if path.startswith(("api/", "docs", "redoc", "openapi.json", "health")):
+            raise StarletteHTTPException(status_code=404, detail="Not Found")
+        candidate = (ADMIN_ROOT / path).resolve()
+        # Serve real files (hashed assets, logo); anything else is a client-side
+        # route -> index.html. resolve() + relative_to() blocks path traversal.
+        try:
+            candidate.relative_to(ADMIN_ROOT)
+        except ValueError:
+            raise StarletteHTTPException(status_code=404, detail="Not Found")
+        if path and candidate.is_file():
+            cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "public, max-age=3600"
+            return FileResponse(candidate, headers={"Cache-Control": cache})
+        return FileResponse(
+            ADMIN_ROOT / "index.html",
+            headers={"Cache-Control": "no-cache", "Content-Security-Policy": ADMIN_CSP},
+        )

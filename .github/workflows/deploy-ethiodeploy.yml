@@ -1,0 +1,85 @@
+name: Deploy to EthioDeploy (API + admin, single service)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type "deploy" to deploy to production
+        required: true
+      project:
+        description: EthioDeploy project slug
+        default: bw-familly
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ethiodeploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.inputs.confirm == 'deploy'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      ETHIODEPLOY_TOKEN: ${{ secrets.ETHIODEPLOY_TOKEN }}
+      PROJECT: ${{ github.event.inputs.project }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check token (presence only)
+        run: '[ -n "$ETHIODEPLOY_TOKEN" ] || { echo "::error::ETHIODEPLOY_TOKEN secret is missing"; exit 1; }'
+      - name: Install and authenticate CLI
+        run: |
+          npm i -g ethiodeploy >/dev/null
+          ethiodeploy login --token "$ETHIODEPLOY_TOKEN" >/dev/null
+          ethiodeploy whoami
+          ethiodeploy projects --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const list=Array.isArray(j)?j:(j.projects||j.data||[]);console.log("projects:",list.map(p=>p.slug||p.name).join(", "))})'
+      - name: Configure environment variables (values never printed)
+        env:
+          NEON_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          existing=$(ethiodeploy env ls -p "$PROJECT" --json 2>/dev/null || echo "")
+          if echo "$existing" | grep -q '"JWT_SECRET_KEY"'; then
+            echo "JWT_SECRET_KEY already set (kept)."
+          else
+            secret=$(python3 -c "import secrets; print(secrets.token_urlsafe(48))")
+            echo "::add-mask::$secret"
+            ethiodeploy env set -p "$PROJECT" "JWT_SECRET_KEY=$secret" --sensitive --runtime-only >/dev/null
+            echo "JWT_SECRET_KEY generated and set."
+          fi
+          ethiodeploy env set -p "$PROJECT" "ENVIRONMENT=production" >/dev/null
+          # One-time copy of existing data from Neon; the app skips it once the
+          # new database has users.
+          if [ -n "$NEON_URL" ]; then
+            ethiodeploy env set -p "$PROJECT" "SOURCE_DATABASE_URL=$NEON_URL" --sensitive --runtime-only >/dev/null
+            echo "SOURCE_DATABASE_URL set for one-time import."
+          fi
+          ethiodeploy env ls -p "$PROJECT" --json | grep -o '"key": *"[A-Z_]*"\|"name": *"[A-Z_]*"' | sort -u || true
+      - name: Deploy
+        run: |
+          set +e
+          ethiodeploy deploy -p "$PROJECT" -b master --json > /tmp/deploy.json 2> /tmp/deploy.log
+          code=$?
+          tail -60 /tmp/deploy.log
+          node -e 'const j=JSON.parse(require("fs").readFileSync("/tmp/deploy.json","utf8")||"{}");console.log(JSON.stringify(j,(k,v)=>/token|secret|password|key/i.test(k)?"***":v,2))' || cat /tmp/deploy.json
+          exit $code
+      - name: Verify live service
+        run: |
+          url=$(node -e 'const j=JSON.parse(require("fs").readFileSync("/tmp/deploy.json","utf8"));const u=j.url||j.deployment?.url||j.project?.url||"";console.log(u)' 2>/dev/null)
+          [ -n "$url" ] || url="https://${PROJECT}.ethiodeploy.app"
+          echo "Service URL: $url"
+          for i in $(seq 1 18); do
+            if curl -fsS "$url/health/ready" -o /tmp/ready.json; then cat /tmp/ready.json; echo; break; fi
+            sleep 10
+          done
+          grep -q '"schema_revision":"0002"' /tmp/ready.json
+          curl -fsS -o /dev/null -w "admin site: %{http_code}\n" "$url/"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H 'Content-Type: application/json' -d '{"email":"deploy-check-nobody@example.com","password":"x"}' "$url/api/v1/auth/login")
+          echo "login (unknown user): $code"; [ "$code" = "401" ]
+      - name: Recent runtime logs
+        if: always()
+        run: ethiodeploy logs -p "$PROJECT" 2>&1 | grep -viE "secret|password|token" | tail -60 || true
