@@ -1,7 +1,9 @@
 import asyncio
+import logging
 
 from fastapi import Request, HTTPException
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from sqlalchemy.pool import NullPool
@@ -55,6 +57,10 @@ engine = _LazyEngine()
 SessionLocal = _LazySessionLocal()
 
 
+logger = logging.getLogger("assetflow.db")
+WAKE_RETRIES = 3
+WAKE_BACKOFF_SECONDS = 0.75
+
 # Serialize synchronous SQLAlchemy operations in Cloudflare Workers.
 _hyperdrive_lock = asyncio.Lock()
 
@@ -96,21 +102,39 @@ async def get_db(request: Request):
                 database=hyperdrive.database,
             )
 
-            worker_engine = create_engine(
-                database_url,
-                poolclass=NullPool,
-                connect_args={"ssl_context": False},
-                future=True,
-            )
+            # Neon suspends idle compute; the first connection after idle can
+            # fail while it wakes (~1-3 s). Probe and retry before handing the
+            # session to the endpoint, so users don't get a 503.
+            last_error = None
+            for attempt in range(WAKE_RETRIES + 1):
+                worker_engine = create_engine(
+                    database_url,
+                    poolclass=NullPool,
+                    connect_args={"ssl_context": False},
+                    future=True,
+                )
+                WorkerSession = sessionmaker(
+                    autocommit=False,
+                    autoflush=False,
+                    bind=worker_engine,
+                    future=True,
+                )
+                db = WorkerSession()
+                try:
+                    db.execute(text("SELECT 1"))
+                    last_error = None
+                    break
+                except DBAPIError as exc:
+                    last_error = exc
+                    db.close()
+                    worker_engine.dispose()
+                    db = worker_engine = None
+                    logger.warning("database connect attempt %s failed; retrying", attempt + 1)
+                    if attempt < WAKE_RETRIES:
+                        await asyncio.sleep(WAKE_BACKOFF_SECONDS * (attempt + 1))
+            if last_error is not None:
+                raise last_error
 
-            WorkerSession = sessionmaker(
-                autocommit=False,
-                autoflush=False,
-                bind=worker_engine,
-                future=True,
-            )
-
-            db = WorkerSession()
             yield db
 
         finally:
