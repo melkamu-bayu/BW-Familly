@@ -14,7 +14,9 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    DUMMY_PASSWORD_HASH,
     hash_password,
+    needs_rehash,
     validate_password_strength,
     verify_password,
 )
@@ -35,10 +37,6 @@ from app.schemas.security import (
 from app.services.audit_service import log_action
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-# A constant argon2 hash used to equalise response time when the e-mail is
-# unknown, so login timing does not reveal which accounts exist.
-_DUMMY_HASH: str | None = None
 
 # Re-presenting a token this soon after it was rotated is treated as a
 # concurrent-request race (HTTP 409), not as token theft.
@@ -85,7 +83,6 @@ def current_user_payload(db: Session, user: User) -> CurrentUser:
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    global _DUMMY_HASH
     invalid = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
     user = db.execute(
@@ -93,9 +90,8 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     ).scalar_one_or_none()
 
     if user is None or user.deleted_at is not None or not user.active:
-        if _DUMMY_HASH is None:
-            _DUMMY_HASH = hash_password("timing-equaliser-not-a-real-password")
-        verify_password(payload.password, _DUMMY_HASH)
+        # Equalise timing so responses don't reveal which e-mails exist.
+        verify_password(payload.password, DUMMY_PASSWORD_HASH)
         raise invalid
 
     locked_until = _aware(user.locked_until)
@@ -115,6 +111,9 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         db.commit()
         raise invalid
 
+    if needs_rehash(user.password_hash):
+        # Upgrade to the current (cheaper, still OWASP-compliant) parameters.
+        user.password_hash = hash_password(payload.password)
     user.failed_login_attempts = 0
     user.locked_until = None
     user.last_login_at = _now()

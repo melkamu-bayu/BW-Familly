@@ -10,10 +10,28 @@ from app.core.config import settings
 
 
 # Initialize Passlib only when password operations are requested.
+# Argon2id with the OWASP-recommended minimum (m=19 MiB, t=2, p=1). The
+# library default (m=64 MiB, t=3, p=4) cost ~1.5 s of CPU per check on
+# Cloudflare Python Workers (single-threaded WebAssembly) and pushed sign-in
+# over the Worker CPU limit. Hashes with other parameters still verify and
+# are upgraded on the next successful sign-in (see needs_rehash).
+ARGON2_MEMORY_KIB = 19456
+ARGON2_TIME_COST = 2
+ARGON2_PARALLELISM = 1
+
+
 @lru_cache(maxsize=1)
 def _get_pwd_context():
     from passlib.context import CryptContext
-    return CryptContext(schemes=["argon2"], deprecated="auto")
+    return CryptContext(
+        schemes=["argon2"],
+        deprecated="auto",
+        argon2__type="ID",
+        argon2__memory_cost=ARGON2_MEMORY_KIB,
+        argon2__rounds=ARGON2_TIME_COST,
+        argon2__parallelism=ARGON2_PARALLELISM,
+    )
+
 
 def hash_password(plain_password: str) -> str:
     return _get_pwd_context().hash(plain_password)
@@ -21,6 +39,16 @@ def hash_password(plain_password: str) -> str:
 
 def verify_password(plain_password: str, password_hash: str) -> bool:
     return _get_pwd_context().verify(plain_password, password_hash)
+
+
+def needs_rehash(password_hash: str) -> bool:
+    return _get_pwd_context().needs_update(password_hash)
+
+
+# Precomputed hash (same parameters) of a random throwaway string. Verifying
+# against it equalises sign-in timing for unknown e-mails without hashing at
+# request time.
+DUMMY_PASSWORD_HASH = "$argon2id$v=19$m=19456,t=2,p=1$KUWoFQKAkBKidK4VIiQEQA$UUygOo+fbX5DSeTnSHW66zU4NYUlj2PduDH5dXZY7Rw"
 
 
 def _jwt_secret(request: Request | None = None) -> str:

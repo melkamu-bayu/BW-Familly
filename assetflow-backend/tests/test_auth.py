@@ -166,3 +166,20 @@ def test_environment_adopted_from_worker_env_binding():
         assert settings.ENVIRONMENT == "production"
     finally:
         settings.ENVIRONMENT = original
+
+
+def test_login_upgrades_legacy_password_hash(client, make_user):
+    from passlib.context import CryptContext
+
+    from app.core.database import SessionLocal
+    from app.models.identity import User
+    from tests.conftest import STRONG_PASSWORD
+
+    _, user = make_user("viewer")
+    with SessionLocal() as db:
+        u = db.get(User, user["id"])
+        u.password_hash = CryptContext(schemes=["argon2"]).hash(STRONG_PASSWORD)
+        db.commit()
+    assert login(client, user["email"], STRONG_PASSWORD)["access_token"]
+    with SessionLocal() as db:
+        assert db.get(User, user["id"]).password_hash.startswith("$argon2id$v=19$m=19456,t=2,p=1$")

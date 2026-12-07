@@ -89,36 +89,14 @@ async def get_db(request: Request):
         )
 
     async with _hyperdrive_lock:
-        worker_engine = None
         db = None
-
         try:
-            database_url = URL.create(
-                "postgresql+pg8000",
-                username=hyperdrive.user,
-                password=hyperdrive.password,
-                host=hyperdrive.host,
-                port=int(hyperdrive.port),
-                database=hyperdrive.database,
-            )
-
+            WorkerSession = _worker_sessionmaker(hyperdrive)
             # Neon suspends idle compute; the first connection after idle can
-            # fail while it wakes (~1-3 s). Probe and retry before handing the
-            # session to the endpoint, so users don't get a 503.
+            # fail while it wakes. Probe and retry before handing the session
+            # to the endpoint, so users don't get a 503.
             last_error = None
             for attempt in range(WAKE_RETRIES + 1):
-                worker_engine = create_engine(
-                    database_url,
-                    poolclass=NullPool,
-                    connect_args={"ssl_context": False},
-                    future=True,
-                )
-                WorkerSession = sessionmaker(
-                    autocommit=False,
-                    autoflush=False,
-                    bind=worker_engine,
-                    future=True,
-                )
                 db = WorkerSession()
                 try:
                     db.execute(text("SELECT 1"))
@@ -127,8 +105,7 @@ async def get_db(request: Request):
                 except DBAPIError as exc:
                     last_error = exc
                     db.close()
-                    worker_engine.dispose()
-                    db = worker_engine = None
+                    db = None
                     logger.warning("database connect attempt %s failed; retrying", attempt + 1)
                     if attempt < WAKE_RETRIES:
                         await asyncio.sleep(WAKE_BACKOFF_SECONDS * (attempt + 1))
@@ -141,5 +118,33 @@ async def get_db(request: Request):
             if db is not None:
                 db.close()
 
-            if worker_engine is not None:
-                worker_engine.dispose()
+
+# One engine per Worker isolate (keyed by the Hyperdrive connection details).
+# Building an engine per request re-ran SQLAlchemy's dialect initialisation
+# every time (~0.5-0.8 s of CPU on Python Workers). NullPool keeps the
+# per-request connection model; Hyperdrive does the actual pooling.
+_worker_sessionmakers: dict = {}
+
+
+def _worker_sessionmaker(hyperdrive):
+    key = (hyperdrive.host, str(hyperdrive.port), hyperdrive.user, hyperdrive.password, hyperdrive.database)
+    maker = _worker_sessionmakers.get(key)
+    if maker is None:
+        database_url = URL.create(
+            "postgresql+pg8000",
+            username=hyperdrive.user,
+            password=hyperdrive.password,
+            host=hyperdrive.host,
+            port=int(hyperdrive.port),
+            database=hyperdrive.database,
+        )
+        worker_engine = create_engine(
+            database_url,
+            poolclass=NullPool,
+            connect_args={"ssl_context": False},
+            future=True,
+        )
+        maker = sessionmaker(autocommit=False, autoflush=False, bind=worker_engine, future=True)
+        _worker_sessionmakers.clear()  # credentials rotated: drop the old engine
+        _worker_sessionmakers[key] = maker
+    return maker

@@ -57,6 +57,7 @@ def test_worker_db_session_retries_while_database_wakes(monkeypatch):
 
     monkeypatch.setattr(database, "create_engine", lambda *a, **k: FakeEngine())
     monkeypatch.setattr(database, "sessionmaker", lambda **k: FakeSession)
+    monkeypatch.setattr(database, "_worker_sessionmakers", {})
     monkeypatch.setattr(database, "WAKE_BACKOFF_SECONDS", 0)
 
     class HD:
@@ -76,3 +77,32 @@ def test_worker_db_session_retries_while_database_wakes(monkeypatch):
 
     assert isinstance(asyncio.run(run()), FakeSession)
     assert attempts["n"] == 3
+
+
+def test_worker_engine_is_built_once_per_isolate(monkeypatch):
+    from app.core import database
+
+    built = []
+    monkeypatch.setattr(database, "_worker_sessionmakers", {})
+    monkeypatch.setattr(database, "create_engine", lambda *a, **k: built.append(1) or object())
+    monkeypatch.setattr(database, "sessionmaker", lambda **k: object())
+
+    class HD:
+        user, password, host, port, database = "u", "p", "h", 5432, "d"
+
+    a = database._worker_sessionmaker(HD())
+    b = database._worker_sessionmaker(HD())
+    assert a is b and len(built) == 1
+
+
+def test_password_hashing_parameters_and_upgrade():
+    from passlib.context import CryptContext
+
+    from app.core.security import DUMMY_PASSWORD_HASH, hash_password, needs_rehash, verify_password
+
+    h = hash_password("Correct-Horse-Battery-9")
+    assert h.startswith("$argon2id$v=19$m=19456,t=2,p=1$")
+    assert verify_password("Correct-Horse-Battery-9", h) and not needs_rehash(h)
+    assert DUMMY_PASSWORD_HASH.startswith("$argon2id$v=19$m=19456,t=2,p=1$")
+    legacy = CryptContext(schemes=["argon2"]).hash("old-Secret-123")  # m=65536,t=3,p=4
+    assert verify_password("old-Secret-123", legacy) and needs_rehash(legacy)
