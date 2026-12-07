@@ -18,7 +18,7 @@ concurrency:
 env:
   FLUTTER_VERSION: "3.35.7"
   # Set repository variable MOBILE_API_BASE_URL to change the server the app uses.
-  API_BASE_URL: ${{ vars.MOBILE_API_BASE_URL || 'https://assetflow-api.melkamubayu2.workers.dev/api/v1' }}
+  API_BASE_URL: ${{ vars.MOBILE_API_BASE_URL || 'https://bw-familly.ethiodeploy.app/api/v1' }}
 
 jobs:
   build:
