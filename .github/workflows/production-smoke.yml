@@ -2,8 +2,12 @@ name: Production smoke test (read-only)
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: "ethiodeploy or cloudflare"
+        default: ethiodeploy
   workflow_run:
-    workflows: ["Deploy backend (Neon migrations + Cloudflare Worker)", "Deploy admin web (Cloudflare Pages)"]
+    workflows: ["Deploy to EthioDeploy (API + admin, single service)"]
     types: [completed]
 
 permissions:
@@ -22,4 +26,14 @@ jobs:
         with:
           node-version: 22
       - run: npm ci && npx playwright install --with-deps chromium
-      - run: npx playwright test --config e2e-prod/playwright.config.ts
+      - name: Smoke test
+        env:
+          TARGET: ${{ github.event.inputs.target || 'ethiodeploy' }}
+        run: |
+          if [ "$TARGET" = "cloudflare" ]; then
+            export PROD_ADMIN_URL=https://assetflow-admin.pages.dev PROD_API_URL=https://assetflow-api.melkamubayu2.workers.dev
+          else
+            export PROD_ADMIN_URL=https://bw-familly.ethiodeploy.app PROD_API_URL=https://bw-familly.ethiodeploy.app
+          fi
+          echo "Testing $PROD_ADMIN_URL"
+          npx playwright test --config e2e-prod/playwright.config.ts

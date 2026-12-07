@@ -20,7 +20,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/code/src \
     ENVIRONMENT=production \
     ADMIN_STATIC_DIR=/code/admin \
-    PORT=8000
+    PORT=3000
 WORKDIR /code
 COPY assetflow-backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
@@ -31,7 +31,7 @@ COPY assetflow-backend/src ./src
 COPY --from=admin /admin/dist ./admin
 RUN chmod +x start.sh && useradd --create-home --uid 10001 assetflow
 USER assetflow
-EXPOSE 8000
+EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8000\")}/health').status==200 else 1)"
+  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"3000\")}/health').status==200 else 1)"
 CMD ["./start.sh"]

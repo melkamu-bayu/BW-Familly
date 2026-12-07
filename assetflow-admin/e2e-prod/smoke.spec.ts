@@ -47,8 +47,7 @@ test('admin domain proxies the API same-origin', async ({ request }) => {
 test('admin site loads with security headers and reaches the API', async ({ page, request }) => {
   const res = await request.get(ADMIN);
   expect(res.status()).toBe(200);
-  expect(res.headers()['content-security-policy']).toContain('assetflow-api.melkamubayu2.workers.dev');
-  expect(res.headers()['x-frame-options']).toBe('DENY');
+  expect(res.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
   // SPA deep links resolve to the app.
   expect((await request.get(`${ADMIN}/vehicles`)).status()).toBe(200);
 
