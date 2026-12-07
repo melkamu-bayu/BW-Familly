@@ -6,6 +6,9 @@ on:
       tail_seconds:
         description: Seconds to stream Worker logs while probing
         default: "90"
+      probe:
+        description: Send probe requests (false = only capture real traffic)
+        default: "true"
 
 permissions:
   contents: read
@@ -31,6 +34,7 @@ jobs:
           nohup timeout ${{ github.event.inputs.tail_seconds }} npx --yes wrangler@4 tail assetflow-api --format json > /tmp/tail.json 2>/tmp/tail.err &
           sleep 15
       - name: Timed requests (no real accounts used)
+        if: github.event.inputs.probe != 'false'
         run: |
           t() { curl -s -o /tmp/body -w "%{http_code}  total=%{time_total}s  $1\n" "${@:2}"; head -c 200 /tmp/body; echo; }
           for i in 1 2 3; do
@@ -44,7 +48,7 @@ jobs:
       - name: Worker log summary
         if: always()
         run: |
-          sleep 60
+          sleep $(( ${{ github.event.inputs.tail_seconds }} - 10 ))
           echo "--- tail stderr ---"; tail -5 /tmp/tail.err || true
           node -e '
             const fs=require("fs"); const raw=fs.readFileSync("/tmp/tail.json","utf8");
