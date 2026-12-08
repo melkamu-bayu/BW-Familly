@@ -48,6 +48,9 @@ Finder tab(String label) => find.descendant(of: find.byType(NavigationBar), matc
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 /// Matches FilledButton and its subclasses (e.g. FilledButton.icon).
 Finder filled(String text) => find.ancestor(of: find.text(text), matching: find.byWidgetPredicate((w) => w is FilledButton));
+
+/// Any Material button (filled, outlined, text) with this label.
+Finder button(String text) => find.ancestor(of: find.text(text), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
 final saveButton = filled('Save');
 
 Future<void> tapAndWait(WidgetTester tester, Finder target, Finder expected) async {
@@ -84,7 +87,7 @@ Future<void> signIn(WidgetTester tester) async {
 
 Future<void> recordEntry(WidgetTester tester, {required String kind, required String amount, required String note}) async {
   final isRevenue = kind == 'revenue';
-  await tapAndWait(tester, filled(isRevenue ? 'Revenue' : 'Expense'), find.text(isRevenue ? 'Record revenue' : 'Record expense'));
+  await tapAndWait(tester, button(isRevenue ? 'Revenue' : 'Expense'), find.text(isRevenue ? 'Record revenue' : 'Record expense'));
   await waitFor(tester, find.text('Business unit'));
   await choose(tester, 'Business unit', 'EX-3952', search: 'EX-3952');
   await choose(tester, isRevenue ? 'Deposit to account' : 'Paid from account', 'Main Cash');
@@ -114,7 +117,7 @@ void main() {
     expect(find.text('Dashboard'), findsNothing, reason: 'old heading removed');
 
     // 2. Validation: an empty expense form is refused with field errors.
-    await tapAndWait(tester, filled('Expense'), find.text('Record expense'));
+    await tapAndWait(tester, button('Expense'), find.text('Record expense'));
     await tester.ensureVisible(saveButton);
     await idle(tester, 400);
     await tester.tap(saveButton);
