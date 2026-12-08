@@ -62,21 +62,58 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Familly logo'), findsOneWidget);
     expect(find.text('Welcome back, BW.'), findsOneWidget);
     expect(find.text('2'), findsOneWidget, reason: 'unread badge');
-    expect(find.byType(AppBar), findsNothing, reason: 'branded header replaces the app bar');
+    // fixed header: the title lives in the app bar, on one line
+    expect(find.descendant(of: find.byType(AppBar), matching: heading), findsOneWidget);
+    final title = tester.widget<Text>(heading);
+    expect(title.maxLines, 1);
+    expect(find.ancestor(of: heading, matching: find.byType(FittedBox)), findsOneWidget);
     // logo, heading and bell share one row; heading sits right of the logo
     final logo = tester.getRect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Familly logo'));
-    final title = tester.getRect(heading);
-    expect(title.left, greaterThan(logo.right));
+    final before = tester.getRect(heading);
+    expect(before.left, greaterThan(logo.right));
+    // the heading stays where it is while the page scrolls
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await settle(tester);
+    expect(tester.getRect(heading), before);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('dashboard shows a retryable error when the server fails', (tester) async {
     api.on('GET /dashboard/summary', {'detail': 'Database unavailable'}, status: 503);
     await pumpScreen(tester, const DashboardScreen(), api);
-    // requestWithRetry backs off between attempts; let them run out.
-    for (var i = 0; i < 10; i++) {
+    // requestWithRetry waits ~20 s for a waking server; let it run out.
+    for (var i = 0; i < 25; i++) {
       await tester.pump(const Duration(seconds: 1));
     }
+    expect(find.textContaining('Retry'), findsWidgets);
+  });
+
+  testWidgets('a waking server (Cloudflare 520) is retried and the page loads', (tester) async {
+    var calls = 0;
+    api.onFn('GET /dashboard/summary', (_) {
+        calls++;
+        if (calls <= 2) {
+          return fakeStatus(520, {'error': 'The origin web server returned an invalid or incomplete response to Cloudflare.'});
+        }
+        return {'this_month': _period(250000, 90000), 'cash_and_bank_balance': 1234567.5};
+      });
+    await pumpScreen(tester, const DashboardScreen(), api);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(calls, 3);
+    expect(find.text('ETB 1,234,567.50'), findsOneWidget);
+    expect(find.textContaining('Cloudflare'), findsNothing);
+  });
+
+  testWidgets('a server that stays down shows a plain message, never proxy text', (tester) async {
+    api.on('GET /dashboard/summary', {'error': 'The origin web server returned an invalid or incomplete response to Cloudflare.'}, status: 520);
+    await pumpScreen(tester, const DashboardScreen(), api);
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.textContaining('Cloudflare'), findsNothing);
+    expect(find.text('The server is starting up or busy. Please wait a moment and try again.'), findsOneWidget);
     expect(find.textContaining('Retry'), findsWidgets);
   });
 

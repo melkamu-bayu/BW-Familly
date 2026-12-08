@@ -69,6 +69,9 @@ class _Status {
   _Status(this.code, this.body);
 }
 
+/// Return from an [FakeApi.onFn] handler to answer with a status code.
+Object fakeStatus(int code, Object? body) => _Status(code, body);
+
 CurrentUser testUser({List<String> permissions = const ['*'], String role = 'super_admin', String fullName = 'Test Owner'}) => CurrentUser(
       id: '00000000-0000-0000-0000-000000000001',
       email: 'owner@example.com',

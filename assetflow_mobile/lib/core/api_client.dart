@@ -22,18 +22,40 @@ String describeApiError(Object error, {String fallback = 'Something went wrong. 
       default:
         break;
     }
+    final status = error.response?.statusCode;
+    // Gateway/proxy failures (the hosting proxy or Cloudflare reporting that
+    // the server did not answer - typically while it wakes from sleep) carry
+    // technical text meant for operators, never for users.
+    if (status != null && isGatewayStatus(status)) {
+      return 'The server is starting up or busy. Please wait a moment and try again.';
+    }
+    if (status != null && status >= 500) return 'The server had a problem. Please try again shortly.';
     final data = error.response?.data;
     if (data is Map) {
-      final message = data['error'] ?? data['detail'];
+      final detail = data['detail'];
+      if (detail is String && detail.isNotEmpty) return detail;
+      final message = data['error'];
       if (message is String && message.isNotEmpty) return message;
     }
-    final status = error.response?.statusCode;
     if (status == 403) return 'You do not have permission to do this.';
     if (status == 404) return 'The requested record was not found.';
-    if (status != null && status >= 500) return 'The server had a problem. Please try again shortly.';
   }
   return fallback;
 }
+
+/// 502/503/504 and Cloudflare's 520-524: the request never reached a
+/// healthy server (asleep, restarting or overloaded) - safe to retry reads.
+bool isGatewayStatus(int status) => status == 502 || status == 503 || status == 504 || (status >= 520 && status <= 524);
+
+/// Waits between read retries: about 20 s in total, long enough for the
+/// hosted server to wake from sleep.
+const List<Duration> readRetryDelays = [
+  Duration(milliseconds: 800),
+  Duration(milliseconds: 1500),
+  Duration(seconds: 3),
+  Duration(seconds: 5),
+  Duration(seconds: 8),
+];
 
 class ApiClient {
   ApiClient._internal() {
@@ -119,23 +141,27 @@ class ApiClient {
     return _refreshInFlight ??= _doRefresh().whenComplete(() => _refreshInFlight = null);
   }
 
+  /// Retries a read while the server is unreachable or waking up
+  /// (connection errors, timeouts, 408, 5xx), backing off per
+  /// [readRetryDelays]. Only used for GET requests.
   Future<Response<T>> requestWithRetry<T>(
     Future<Response<T>> Function() request, {
-    int maxAttempts = 3,
+    List<Duration> delays = readRetryDelays,
   }) async {
     Object? lastError;
     StackTrace? lastStack;
 
-    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+    for (var attempt = 0; attempt <= delays.length; attempt++) {
       try {
         return await request();
       } on DioException catch (e, st) {
         lastError = e;
         lastStack = st;
+        if (e.error is SessionExpiredException) rethrow;
         final status = e.response?.statusCode;
         final retryable = status == null || status == 408 || status >= 500;
-        if (!retryable || attempt == maxAttempts) rethrow;
-        await Future<void>.delayed(Duration(milliseconds: 700 * attempt));
+        if (!retryable || attempt == delays.length) rethrow;
+        await Future<void>.delayed(delays[attempt]);
       }
     }
 

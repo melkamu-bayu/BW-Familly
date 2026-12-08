@@ -44,6 +44,7 @@ class DashboardScreen extends ConsumerWidget {
     return PageScaffold(
       title: AppConfig.appName,
       onRefresh: refresh,
+      headerHeight: BrandHeader.heightFor(context),
       header: BrandHeader(
         greeting: firstName.isEmpty ? null : 'Welcome back, $firstName.',
         unread: ref.watch(unreadCountProvider).valueOrNull ?? 0,
@@ -167,48 +168,54 @@ class BrandHeader extends StatelessWidget {
   final VoidCallback onNotifications;
   const BrandHeader({super.key, this.greeting, required this.unread, required this.onNotifications});
 
+  /// App-bar height that fits the logo, the one-line title and the
+  /// greeting at the current text size.
+  static double heightFor(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final text = scaler.scale(20) * 1.2 + scaler.scale(14) * 1.35 + 2;
+    return (text + 20).clamp(68.0, 120.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    // 64 dp on a typical phone, never below 52 or above 88 (tablets/landscape).
-    final logo = (width * 0.17).clamp(52.0, 88.0);
-    final titleSize = width < 360 ? 19.0 : (width < 600 ? 21.0 : 24.0);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Semantics(
-          label: 'BW Familly logo',
-          image: true,
-          child: Image.asset('assets/bw_logo.png', width: logo, height: logo, fit: BoxFit.contain, cacheWidth: 264),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(
-              // non-breaking space keeps "Asset Manager" together when the
-              // title wraps: "BW Familly / Asset Manager"
-              AppConfig.appName.replaceFirst('Asset Manager', 'Asset\u00A0Manager'),
-              semanticsLabel: AppConfig.appName,
-              softWrap: true,
-              maxLines: 2,
-              style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, color: AppTheme.navy, height: 1.15, letterSpacing: -0.2),
+    final logo = width < 360 ? 40.0 : (width < 600 ? 46.0 : 56.0);
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Semantics(
+        label: 'BW Familly logo',
+        image: true,
+        child: Image.asset('assets/bw_logo.png', width: logo, height: logo, fit: BoxFit.contain, cacheWidth: 168),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Always one line: scales down slightly on narrow phones rather
+          // than wrapping or being cut off.
+          const FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              AppConfig.appName,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.navy, height: 1.2, letterSpacing: -0.2),
             ),
-            if (greeting != null) ...[
-              const SizedBox(height: 4),
-              Text(greeting!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.text2, fontSize: 14)),
-            ],
-          ]),
-        ),
-        IconButton(
-          tooltip: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
-          onPressed: onNotifications,
-          icon: Badge(
-            isLabelVisible: unread > 0,
-            label: Text(unread > 99 ? '99+' : '$unread'),
-            child: const Icon(Icons.notifications_outlined, color: AppTheme.navy),
           ),
+          if (greeting != null) ...[
+            const SizedBox(height: 2),
+            Text(greeting!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.text2, fontSize: 14, fontWeight: FontWeight.w400)),
+          ],
+        ]),
+      ),
+      IconButton(
+        tooltip: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
+        onPressed: onNotifications,
+        icon: Badge(
+          isLabelVisible: unread > 0,
+          label: Text(unread > 99 ? '99+' : '$unread'),
+          child: const Icon(Icons.notifications_outlined, color: AppTheme.navy),
         ),
-      ]),
-    );
+      ),
+    ]);
   }
 }
