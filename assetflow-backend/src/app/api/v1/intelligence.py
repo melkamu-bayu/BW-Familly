@@ -12,7 +12,10 @@ import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+import logging
+import time
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -61,8 +64,33 @@ def status(db: Session = Depends(get_db), user: User = Depends(READ)):
             "can_manage": has_permission(db, user, "intelligence", "manage")}
 
 
+log = logging.getLogger("assetflow.intelligence")
+ALERT_SCAN_INTERVAL_SECONDS = 6 * 3600
+_last_alert_scan = 0.0
+
+
+def _scan_alerts_job() -> None:
+    """Background job: notify management of new critical/high alerts.
+    Runs at most every 6 hours, triggered by dashboard use (the free host
+    sleeps when idle, so an in-process timer would not fire reliably).
+    De-duplicated per alert for 7 days."""
+    from app.core.database import SessionLocal
+    from app.services.notification_rules import check_business_intelligence
+    try:
+        with SessionLocal() as db:
+            created = check_business_intelligence(db)
+            db.commit()
+            log.info("BI alert scan: %s notification(s) created", created)
+    except Exception:  # noqa: BLE001 - a failed scan must never break the dashboard
+        log.exception("BI alert scan failed")
+
+
 @router.get("/overview")
-def overview(db: Session = Depends(get_db), user: User = Depends(READ)):
+def overview(background: BackgroundTasks, db: Session = Depends(get_db), user: User = Depends(READ)):
+    global _last_alert_scan
+    if time.monotonic() - _last_alert_scan > ALERT_SCAN_INTERVAL_SECONDS or _last_alert_scan == 0.0:
+        _last_alert_scan = time.monotonic()
+        background.add_task(_scan_alerts_job)
     return service.dashboard(db)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0 — 2026-12-08 (BW AI Business Intelligence, branch `feature/ai-business-intelligence`)
+
+### Added
+- **BW AI Business Intelligence** in the admin web and mobile app: executive summary, health score, KPIs and period comparisons, business-line and target-vs-actual views; 3/6/12/24-month forecasts with holdout-validated model selection and 80/95% ranges; early-warning alerts with evidence, impact and actions (critical/high also sent as notifications); 18 cited Ethiopian market research items; AI advisor (English/Amharic intents, conversation memory, evidence and sources); growth planner (30d–3y, ranked initiatives, scenarios); what-if simulator (never writes the accounts); executive report snapshots.
+- Provider-independent AI layer (server-side keys only, budget and usage tracking, numeric grounding check); everything works without a provider.
+- Permissions `intelligence:read|generate|manage` (manager: read+generate, accountant: read); migration 0003 (additive, reversible).
+- Docs: `docs/AI_BUSINESS_INTELLIGENCE.md`.
+
 ## 2.0.0 — 2026-12-08 (mobile, branch `mobile-v2`)
 
 ### Added
