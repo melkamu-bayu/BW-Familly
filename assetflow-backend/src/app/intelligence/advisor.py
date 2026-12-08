@@ -40,6 +40,9 @@ INTENTS = [
 AMHARIC = re.compile(r"[ሀ-፿]")
 
 
+VARIABLE_LABELS = {"operating": "operating expenses (incl. salaries)", "employee": "employee costs", "expenses": "all expenses",
+                   "fuel": "fuel costs", "price": "prices", "revenue": "sales volume"}
+
 # Where the supporting records live in the admin web (shown under each answer).
 RECORD_LINKS = {
     "performance": [("Revenue & expense records", "/transactions"), ("Profit & loss report", "/reports")],
@@ -295,7 +298,7 @@ def answer(question: str, ledger: Ledger, research: list[dict], *, previous: dic
             fact("Baseline net profit, 12 months", t["baseline_net_profit"], source="simulation baseline from records")
             fact("Simulated net profit, 12 months", t["net_profit"], source="simulation")
             fact("Change vs baseline", t["change_vs_baseline"], source="simulation")
-            text = (f"If {variable} {'fell' if direction < 0 else 'rose'} by {pct}% (all else equal), 12-month net profit would move from "
+            text = (f"If {VARIABLE_LABELS.get(variable, variable)} {'fell' if direction < 0 else 'rose'} by {pct}% (all else equal), 12-month net profit would move from "
                     f"{_fmt(t['baseline_net_profit'])} to {_fmt(t['net_profit'])}, a change of {_fmt(t['change_vs_baseline'])}. "
                     "This is a simulation on your recent averages, not a forecast.")
             if variable == "fuel":
