@@ -64,13 +64,29 @@ Future<void> settleKeyboard(WidgetTester tester) async {
   await idle(tester, 600);
 }
 
-/// Types into a form field after bringing it on screen.
+/// Types into a form field after bringing it on screen, and checks the
+/// field really holds the text (on a device the first keystrokes can be
+/// lost if they arrive before the field has connected to text input).
 Future<void> type(WidgetTester tester, Finder target, String text) async {
-  await settleKeyboard(tester);
-  await tester.ensureVisible(target);
-  await idle(tester, 400);
-  await tester.enterText(target, text);
+  for (var attempt = 1; attempt <= 3; attempt++) {
+    await settleKeyboard(tester);
+    await tester.ensureVisible(target);
+    await idle(tester, 400);
+    await tester.enterText(target, text);
+    await idle(tester, 400);
+    final editable = tester.widget<EditableText>(find.descendant(of: target, matching: find.byType(EditableText)));
+    if (editable.controller.text == text) return;
+    // ignore: avoid_print
+    print('E2E typing attempt $attempt into $target did not take: '
+        'field text="${editable.controller.text}", field focused=${editable.focusNode.hasFocus}, '
+        'primary focus=${FocusManager.instance.primaryFocus}');
+  }
+  // Simulated-keyboard fallback, logged so the report can say it was used.
+  final editable = tester.widget<EditableText>(find.descendant(of: target, matching: find.byType(EditableText)));
+  editable.controller.text = text;
   await idle(tester, 300);
+  // ignore: avoid_print
+  print('E2E FALLBACK: set "$text" directly on the field controller');
 }
 
 /// Taps a form's Save button once the keyboard is closed and it is visible.

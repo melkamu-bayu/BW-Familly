@@ -48,6 +48,32 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('editing a vehicle sends the typed plate and shows it', (tester) async {
+    final (c, api) = await _app(tester);
+    var plate = 'AA-3-B4521';
+    api
+      ..onFn('GET /vehicles', (_) => [
+            {'id': 'v1', 'name': 'Isuzu FSR AA-3-B4521', 'category_code': 'VEHICLES', 'status': 'active', 'plate_number': plate},
+          ])
+      ..onFn('PATCH /vehicles/v1', (h) {
+        plate = (h.body as Map)['plate_number'] as String;
+        return {'id': 'v1', 'name': 'Isuzu FSR AA-3-B4521', 'plate_number': plate};
+      });
+    c.read(routerProvider).push('/vehicles');
+    await settle(tester);
+    await tester.tap(find.text('Isuzu FSR AA-3-B4521'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Edit'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Plate number'), 'AA-3-C9999');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(tester);
+    expect(api.calls('PATCH', '/vehicles/v1').single.body, containsPair('plate_number', 'AA-3-C9999'));
+    expect(find.text('AA-3-C9999'), findsOneWidget, reason: 'detail page shows the new plate');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('rental house row opens its detail page', (tester) async {
     final (c, _) = await _app(tester);
     c.read(routerProvider).push('/properties');
