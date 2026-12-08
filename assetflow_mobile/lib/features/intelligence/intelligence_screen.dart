@@ -270,7 +270,7 @@ class _IntelligenceScreenState extends ConsumerState<IntelligenceScreen> {
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final a in items) ...[
                 SectionCard(
-                  key: const Key('bi-alert'),
+                  key: ValueKey('bi-alert:${a['key']}'),
                   title: _s(a['title']),
                   trailing: StatusPill(_s(a['severity']), tone: _sevTone(a['severity'])),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -301,7 +301,7 @@ class _IntelligenceScreenState extends ConsumerState<IntelligenceScreen> {
             const Gap(10),
             for (final i in _l(d['items'])) ...[
               SectionCard(
-                key: const Key('bi-research'),
+                key: ValueKey('bi-research:${i['slug']}'),
                 title: _s(i['title']),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${i['publisher']} · ${i['published_on'] == null ? 'date not stated' : Fmt.date(i['published_on'])} · ${_human(i['fact_type'])}',
@@ -360,7 +360,7 @@ class _IntelligenceScreenState extends ConsumerState<IntelligenceScreen> {
               const Gap(12),
               for (final (idx, i) in _l(p['initiatives']).indexed) ...[
                 SectionCard(
-                  key: const Key('bi-initiative'),
+                  key: ValueKey('bi-initiative:${i['key']}'),
                   title: '#${idx + 1} ${i['title']}',
                   trailing: StatusPill('score ${i['score']}', tone: Tone.info),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -434,7 +434,7 @@ class _AdvisorState extends ConsumerState<_Advisor> {
       const Gap(10),
       if (_msgs.isEmpty)
         Wrap(spacing: 6, runSpacing: 6, children: [for (final s in _samples) ActionChip(label: Text(s), onPressed: () => _ask(s))]),
-      for (final m in _msgs)
+      for (final (idx, m) in _msgs.indexed)
         m.$2 == null
             ? Align(
                 alignment: Alignment.centerRight,
@@ -445,7 +445,7 @@ class _AdvisorState extends ConsumerState<_Advisor> {
                   child: Text(m.$1),
                 ),
               )
-            : _answer(m.$2!),
+            : _answer(m.$2!, idx),
       if (_busy) const Padding(padding: EdgeInsets.all(8), child: Text('Analysing…', style: TextStyle(color: AppTheme.text2))),
       if (_error != null) FormErrorBanner(_error!),
       const Gap(8),
@@ -465,10 +465,10 @@ class _AdvisorState extends ConsumerState<_Advisor> {
     ]);
   }
 
-  Widget _answer(Json r) {
+  Widget _answer(Json r, int idx) {
     final table = r['table'] as Json?;
     return Container(
-      key: const Key('bi-answer'),
+      key: ValueKey('bi-answer:$idx'),
       margin: const EdgeInsets.only(bottom: 8, right: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: const Color(0xFFF3F5F9), borderRadius: BorderRadius.circular(12)),

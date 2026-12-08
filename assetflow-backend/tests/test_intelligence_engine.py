@@ -50,7 +50,7 @@ def test_forecast_caps_horizon_to_history_length():
     hist = {p: 100.0 + i for i, p in enumerate(month_range("2026-04", "2026-11"))}
     res = forecasting.forecast_series(hist, 24)
     assert res["status"] == "ok" and len(res["forecast"]) == 8
-    assert any("only 8" in l for l in res["limitations"])
+    assert any("only 8" in msg for msg in res["limitations"])
 
 
 def test_forecast_intervals_widen_and_are_ordered():

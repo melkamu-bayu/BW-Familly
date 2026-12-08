@@ -9,6 +9,9 @@ import 'support/fake_api.dart';
 
 /// Fixtures are real responses captured from the API (empty ledger) plus a
 /// forecast computed by the backend engine on a synthetic 24-month ledger.
+/// Finds widgets whose ValueKey<String> starts with [prefix] (repeated items carry unique keys).
+Finder byKeyPrefix(String prefix) => find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(prefix));
+
 Map<String, dynamic> fixture(String name) => jsonDecode(File('test/fixtures/bi/$name.json').readAsStringSync()) as Map<String, dynamic>;
 
 void main() {
@@ -59,10 +62,10 @@ void main() {
   testWidgets('risks and cited market research', (tester) async {
     await pumpScreen(tester, const IntelligenceScreen(), api);
     await openTab(tester, 'Risks');
-    expect(find.byKey(const Key('bi-alert')), findsWidgets);
+    expect(byKeyPrefix('bi-alert:'), findsWidgets);
     expect(find.textContaining('ritical'), findsWidgets);
     await openTab(tester, 'Market');
-    expect(find.byKey(const Key('bi-research')), findsWidgets);
+    expect(byKeyPrefix('bi-research:'), findsWidgets);
     expect(find.textContaining('https://'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -73,7 +76,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('bi-ask')), 'What are the biggest risks?');
     await tester.tap(find.byKey(const Key('bi-send')));
     await settle(tester);
-    expect(find.byKey(const Key('bi-answer')), findsOneWidget);
+    expect(byKeyPrefix('bi-answer:'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('bi-ask')), 'ዋና ስጋቶች ምንድናቸው?');
     await tester.tap(find.byKey(const Key('bi-send')));
     await settle(tester);
@@ -89,7 +92,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('bi-ask')), 'How is the business performing?');
     await tester.tap(find.byKey(const Key('bi-send')));
     await settle(tester);
-    expect(find.byKey(const Key('bi-answer')), findsNothing);
+    expect(byKeyPrefix('bi-answer:'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -115,7 +118,7 @@ void main() {
   testWidgets('growth planner lists ranked initiatives', (tester) async {
     await pumpScreen(tester, const IntelligenceScreen(), api);
     await openTab(tester, 'Growth plan');
-    expect(find.byKey(const Key('bi-initiative')), findsWidgets);
+    expect(byKeyPrefix('bi-initiative:'), findsWidgets);
     expect(find.textContaining('#1 '), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

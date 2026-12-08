@@ -85,7 +85,7 @@ def answer(question: str, ledger: Ledger, research: list[dict], *, previous: dic
     def fact(label, value, unit="ETB", source="ledger"):
         facts.append({"label": label, "value": value, "unit": unit, "source": source})
 
-    l12, lm = ov["last_12_months"], ov["last_month"]
+    l12 = ov["last_12_months"]
     if intent in ("performance", "growth", "improve_profit"):
         fact("Revenue, last 12 months", l12["revenue"])
         fact("Expenses, last 12 months", l12["expenses"])
