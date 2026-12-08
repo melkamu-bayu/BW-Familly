@@ -221,3 +221,27 @@ def test_ai_research_is_pending_until_approved(client, admin, roles, ai_configur
     pending = [i for i in client.get(BASE + "/market?include_pending=true", headers=admin).json()["items"] if i["status"] == "pending_review"]
     assert client.post(BASE + f"/market/{pending[0]['id']}/approve", headers=admin).status_code == 200
     assert any(i["url"] == "https://example.org/freight-2026" for i in client.get(BASE + "/market", headers=roles["manager"]).json()["items"])
+
+
+def test_web_search_cost_is_tracked(client, admin, ai_configured, monkeypatch):
+    from app.core.database import SessionLocal
+    from app.models.intelligence import AIUsage
+    monkeypatch.setattr(settings, "AI_WEB_SEARCH_PRICE_USD", 0.01)
+    monkeypatch.setattr(providers, "_post", lambda url, headers, body: {
+        "content": [{"type": "text", "text": "[]"}],
+        "usage": {"input_tokens": 1_000_000, "output_tokens": 0, "server_tool_use": {"web_search_requests": 3}}})
+    assert client.post(BASE + "/market/refresh?topic=macro", headers=admin).status_code == 200
+    with SessionLocal() as s:
+        last = s.execute(select(AIUsage).where(AIUsage.purpose == "market_research").order_by(AIUsage.created_at.desc())).scalars().first()
+    assert float(last.estimated_cost_usd) == pytest.approx(1.0 + 0.03)
+
+
+def test_background_job_researches_once_per_day(client, admin, ai_configured, monkeypatch):
+    from app.api.v1 import intelligence as bi
+    calls = []
+    monkeypatch.setattr(providers, "_post", lambda url, headers, body: calls.append(body) or {
+        "content": [{"type": "text", "text": "[]"}], "usage": {"input_tokens": 10, "output_tokens": 5}})
+    bi._scan_alerts_job()
+    bi._scan_alerts_job()
+    bi._scan_alerts_job()
+    assert len([c for c in calls if c.get("tools")]) <= 1  # at most one web-research attempt per day

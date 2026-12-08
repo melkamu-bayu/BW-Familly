@@ -198,6 +198,16 @@ class _IntelligenceScreenState extends ConsumerState<IntelligenceScreen> {
               ),
               const Gap(12),
               SectionCard(
+                title: 'Revenue streams (12 months)',
+                child: _l(d['revenue_streams']).isEmpty
+                    ? const Text('No revenue recorded in the last 12 months.', style: TextStyle(color: AppTheme.text2))
+                    : Column(children: [
+                        for (final r in _l(d['revenue_streams']))
+                          InfoRow('${_human(r['business_code'])} · ${_human(r['category'])}', '${Fmt.money(_n(r['revenue']))} (${Fmt.percent(r['share_pct'] as num?)})'),
+                      ]),
+              ),
+              const Gap(12),
+              SectionCard(
                 title: 'Business lines (12 months)',
                 child: Column(children: [
                   for (final b in _l(d['business_lines'])) InfoRow(_s(b['name']), Fmt.money(_n(b['net_profit']))),
@@ -244,8 +254,10 @@ class _IntelligenceScreenState extends ConsumerState<IntelligenceScreen> {
 
   Widget _forecastBody(Json f) {
     if (f['status'] != 'ok') {
-      return Text('Insufficient data: ${_s(f['reason'])}', style: const TextStyle(color: AppTheme.text2));
+      final prefix = f['status'] == 'not_supported' ? 'Not available yet' : 'Insufficient data';
+      return Text('$prefix: ${_s(f['reason'])}', style: const TextStyle(color: AppTheme.text2));
     }
+    String fmt(Object? v) => f['unit'] == '%' ? '${_n(v).toStringAsFixed(1)}%' : Fmt.money(_n(v));
     final hist = _l(f['history']);
     final fc = _l(f['forecast']);
     final last = fc.isEmpty ? null : fc.last as Json;
@@ -254,7 +266,7 @@ class _IntelligenceScreenState extends ConsumerState<IntelligenceScreen> {
       const Gap(6),
       Text('${f['method_label']} · ${f['horizon_provided']} months', style: const TextStyle(fontSize: 12, color: AppTheme.text2)),
       if (last != null)
-        Text('${last['period']}: ${Fmt.money(_n(last['value']))} (80% range ${Fmt.money(_n(last['lo80']))} – ${Fmt.money(_n(last['hi80']))})',
+        Text('${last['period']}: ${fmt(last['value'])} (80% range ${fmt(last['lo80'])} – ${fmt(last['hi80'])})',
             style: const TextStyle(fontSize: 12)),
       for (final l in _l(f['limitations'])) Text('⚠ $l', style: const TextStyle(fontSize: 12, color: Color(0xFF8A5A00))),
     ]);

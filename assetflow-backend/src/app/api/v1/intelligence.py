@@ -32,7 +32,7 @@ from app.intelligence.planner import HORIZONS, generate_plan
 from app.intelligence.simulator import Assumptions, Baseline, baseline_from_records, simulate
 from app.models.identity import User
 from app.models.intelligence import (
-    AdvisorConversation, AdvisorMessage, BusinessTarget, IntelligenceReport, MarketResearchItem,
+    AdvisorConversation, AdvisorMessage, AIUsage, BusinessTarget, IntelligenceReport, MarketResearchItem,
 )
 
 router = APIRouter(prefix="/intelligence", tags=["intelligence"])
@@ -81,6 +81,18 @@ def _scan_alerts_job() -> None:
             created = check_business_intelligence(db)
             db.commit()
             log.info("BI alert scan: %s notification(s) created", created)
+            # Continuous market research: when a provider is configured, research
+            # one topic per day (rotating), results wait for admin approval.
+            if providers.provider_status(db).get("configured"):
+                latest = db.execute(select(AIUsage.created_at).where(AIUsage.purpose == "market_research")
+                                    .order_by(AIUsage.created_at.desc()).limit(1)).scalar_one_or_none()  # last attempt, success or not
+                if latest is None or datetime.now(timezone.utc) - latest > timedelta(days=1):
+                    topic = TOPICS[date.today().toordinal() % len(TOPICS)]
+                    try:
+                        r = refresh_research(db, topic)
+                        log.info("BI research refresh (%s): %s pending item(s)", topic, len(r["saved_pending_review"]))
+                    except providers.ProviderUnavailable as e:
+                        log.info("BI research refresh skipped: %s", e)
     except Exception:  # noqa: BLE001 - a failed scan must never break the dashboard
         log.exception("BI alert scan failed")
 
@@ -174,15 +186,15 @@ RESEARCH_SYSTEM = (
 )
 
 
-@router.post("/market/refresh")
-def market_refresh(topic: str = Query("macro", pattern=r"^(macro|transport|construction|mining|real_estate|tax|retail)$"),
-                   db: Session = Depends(get_db), user: User = Depends(MANAGE)):
-    try:
-        res = providers.complete(db, RESEARCH_SYSTEM, f"Find the most recent reliable sources on: Ethiopia {topic.replace('_', ' ')} (today is {date.today()}).",
-                                 purpose="market_research", user_id=user.id, max_tokens=2500,
-                                 tools=[{"type": "web_search_20250305", "name": "web_search", "max_uses": 5}])
-    except providers.ProviderUnavailable as e:
-        raise HTTPException(503, f"Live research unavailable: {e}. Curated research remains available.") from None
+TOPICS = ("macro", "transport", "construction", "mining", "real_estate", "tax", "retail")
+
+
+def refresh_research(db: Session, topic: str, user_id=None) -> dict:
+    """Ask the configured provider (web search) for new cited sources on one
+    topic. Results are stored as pending_review; raises ProviderUnavailable."""
+    res = providers.complete(db, RESEARCH_SYSTEM, f"Find the most recent reliable sources on: Ethiopia {topic.replace('_', ' ')} (today is {date.today()}).",
+                             purpose="market_research", user_id=user_id, max_tokens=2500,
+                             tools=[{"type": "web_search_20250305", "name": "web_search", "max_uses": 5}])
     m = re.search(r"\[.*\]", res.text, re.S)
     try:
         raw = json.loads(m.group(0)) if m else []
@@ -190,7 +202,7 @@ def market_refresh(topic: str = Query("macro", pattern=r"^(macro|transport|const
         raw = []
     saved, rejected = [], 0
     existing = {u for (u,) in db.execute(select(MarketResearchItem.url)).all()}
-    for r in raw[:5]:
+    for r in raw[:5] if isinstance(raw, list) else []:
         try:
             body = ResearchIn(**r)
         except Exception:  # noqa: BLE001 - malformed model output is rejected, not stored
@@ -199,12 +211,21 @@ def market_refresh(topic: str = Query("macro", pattern=r"^(macro|transport|const
         if body.url in existing:
             continue
         item = MarketResearchItem(slug=f"ai-{uuid.uuid4().hex[:10]}", researched_on=date.today(), review_after=date.today() + timedelta(days=90),
-                                  status="pending_review", origin="ai_research", created_by=user.id, **body.model_dump())
+                                  status="pending_review", origin="ai_research", created_by=user_id, **body.model_dump())
         db.add(item)
         saved.append(body.title)
     db.commit()
     return {"saved_pending_review": saved, "rejected_malformed": rejected,
             "note": "AI-found items are not shown to other users until an administrator verifies the source and approves them."}
+
+
+@router.post("/market/refresh")
+def market_refresh(topic: str = Query("macro", pattern=r"^(macro|transport|construction|mining|real_estate|tax|retail)$"),
+                   db: Session = Depends(get_db), user: User = Depends(MANAGE)):
+    try:
+        return refresh_research(db, topic, user.id)
+    except providers.ProviderUnavailable as e:
+        raise HTTPException(503, f"Live research unavailable: {e}. Curated research remains available.") from None
 
 
 # ---------- targets ----------

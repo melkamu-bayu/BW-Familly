@@ -76,8 +76,11 @@ class Settings(BaseSettings):
     AI_BASE_URL: str | None = None
     AI_TIMEOUT_SECONDS: int = 30
     AI_MONTHLY_BUDGET_USD: float = 10.0
-    AI_PRICE_INPUT_PER_MTOK_USD: float = 0.0   # for cost tracking; set from the provider's price list
-    AI_PRICE_OUTPUT_PER_MTOK_USD: float = 0.0
+    # Cost tracking. Defaults = Claude Haiku 5.5 list price (prompts <= 100K tokens,
+    # platform.claude.com pricing, checked 2026-12-08); override for other models.
+    AI_PRICE_INPUT_PER_MTOK_USD: float = 0.10
+    AI_PRICE_OUTPUT_PER_MTOK_USD: float = 0.50
+    AI_WEB_SEARCH_PRICE_USD: float = 0.01      # per search request (Anthropic: $10 / 1,000)
 
     SEED_ADMIN_EMAIL: str = "admin@assetflow.app"
     SEED_ADMIN_PASSWORD: str | None = None

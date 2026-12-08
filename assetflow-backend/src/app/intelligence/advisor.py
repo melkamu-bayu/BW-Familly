@@ -40,6 +40,18 @@ INTENTS = [
 AMHARIC = re.compile(r"[ሀ-፿]")
 
 
+# Where the supporting records live in the admin web (shown under each answer).
+RECORD_LINKS = {
+    "performance": [("Revenue & expense records", "/transactions"), ("Profit & loss report", "/reports")],
+    "growth": [("Revenue & expense records", "/transactions"), ("Profit & loss report", "/reports")],
+    "costs": [("Expense records", "/transactions"), ("Profit & loss report", "/reports")],
+    "underutilized": [("Vehicles & machines", "/vehicles"), ("Revenue records", "/transactions")],
+    "returns": [("Vehicles & machines", "/vehicles"), ("Rental houses", "/properties"), ("Shop", "/shop"), ("Gold project", "/project")],
+    "risks": [("Accounts", "/accounts"), ("Revenue & expense records", "/transactions")],
+    "default": [("Revenue & expense records", "/transactions"), ("Reports", "/reports")],
+}
+
+
 def detect_intent(question: str) -> str:
     q = question.lower()
     for name, pattern in INTENTS:
@@ -251,11 +263,14 @@ def answer(question: str, ledger: Ledger, research: list[dict], *, previous: dic
             change = direction * pct
             a = Assumptions(months=12)
             if variable == "operating":
+                # Operating expenses = everything except direct costs, salaries included.
                 a.operating_cost_change_pct = change
+                a.employee_cost_change_pct = change
             elif variable == "employee":
                 a.employee_cost_change_pct = change
             elif variable == "expenses":
                 a.operating_cost_change_pct = change
+                a.employee_cost_change_pct = change
                 a.purchase_cost_change_pct = change
             elif variable == "fuel":
                 # Only the fuel share of direct costs changes.
@@ -296,8 +311,9 @@ def answer(question: str, ledger: Ledger, research: list[dict], *, previous: dic
 
     if note and intent not in ("market", "help"):
         text = note + " " + text
+    links = [{"label": label, "path": path} for label, path in RECORD_LINKS.get(intent, RECORD_LINKS["default"])]
     return {
-        "intent": intent, "text": text.strip(), "facts": facts, "table": table, "chart": chart,
+        "intent": intent, "text": text.strip(), "facts": facts, "table": table, "chart": chart, "links": links,
         "sources": [{"slug": s["slug"], "title": s["title"], "publisher": s["publisher"], "published_on": s.get("published_on"), "url": s["url"],
                      "fact_type": s["fact_type"]} for s in sources],
         "actions": actions, "uncertainty": uncertainty, "coverage": cov, "language": "am" if AMHARIC.search(question) else "en",

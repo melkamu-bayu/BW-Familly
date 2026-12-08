@@ -89,14 +89,19 @@ All profit figures are on a cash basis, the same basis as the Reports module.
 
 ## 4. Forecasting methodology
 
-- **Series forecast**: revenue, expenses, maintenance & spare parts, fuel, inventory purchases (as a shop-demand proxy) and net profit. Net profit is computed as forecast revenue − forecast expenses. Every series can be filtered by business line.
+- **Series forecast** (each can be filtered by business line):
+  - revenue, expenses, direct costs, operating costs;
+  - maintenance & spare parts, fuel, inventory purchases (as a shop-demand proxy);
+  - gross profit (revenue − direct costs) and net profit = net cash flow (revenue − expenses), each with combined ranges;
+  - asset utilization % (vehicles and machines earning revenue each month; clamped to 0–100).
+- **Not forecast (disclosed in the UI)**: working capital. Only current balances are stored, not month-end history.
 - **Horizons**: 3, 6, 12 and 24 months. The horizon is capped at the length of the history, and a limitation note says so.
 - **Eligible methods, by months of history**:
 
 | Months of history | Methods allowed |
 |---|---|
 | Below 6 | No forecast |
-| 6 or more | Moving average, simple exponential smoothing, damped-trend Holt |
+| 6 or more | Moving average, simple exponential smoothing, damped-trend Holt, linear trend regression (least squares) |
 | 12 or more | Seasonal naive added |
 | 24 or more | Holt-Winters additive added |
 
@@ -136,6 +141,7 @@ Alerts have a unique key, so duplicates cannot appear. Rules:
 - Each alert is sent at most once per 7 days.
 - The scan runs in the background at most every 6 hours, triggered by dashboard use. The free host sleeps when idle, so a timer would not fire reliably.
 - It also runs on *Notify management* and via the existing `POST /notifications/generate`.
+- When an AI provider is configured, the same background job researches one market topic per day (rotating through 7 topics). Results wait for approval. One attempt per day at most, logged in `bi_ai_usage`.
 
 ## 6. Ethiopian market research
 
@@ -217,16 +223,27 @@ Each item has a `review_after` date and is flagged "review due" after it. No com
   - It was tested up → down → up on a scratch database.
   - No existing table or row is changed.
 
-## 10. AI provider evaluation
+## 10. AI provider evaluation (prices checked 2026-12-08)
 
-Anthropic, OpenAI and Google Gemini all list Ethiopia among their supported countries for API use. The layer is provider-independent:
+| Criterion | Anthropic (Claude Haiku 5.5) | Google Gemini API (Flash) | OpenAI (mini models) |
+|---|---|---|---|
+| Available to Ethiopian developers | Yes (supported-countries list) | Yes | Yes |
+| List price, input / output per 1M tokens | $0.10 / $0.50 (prompts up to 100K tokens) | Gemini 3.8 Flash: $0.75 / $3.75 until 31 Dec 2026, then $1.50 / $7.50 | GPT-5.4 mini: $0.75 input |
+| Free tier | No | Yes, but free-tier data may be used to improve Google's products | No |
+| Web research | Web-search tool, $10 per 1,000 searches | Grounding with Google Search: 5,000 free requests per month, then $14 per 1,000 | Web-search tool |
+| Fit with this code | Native (`AI_PROVIDER=anthropic`, enables research refresh) | Via an OpenAI-compatible endpoint (`openai_compatible` + `AI_BASE_URL`); no web research | Native (`openai_compatible`); no web research in this layer |
 
-- `anthropic` uses the Messages API, and enables the web-search tool for research refresh.
-- `openai_compatible` uses any `/chat/completions` endpoint (OpenAI, or a self-hosted or compatible gateway) through `AI_BASE_URL`.
+Sources: platform.claude.com pricing, ai.google.dev/gemini-api/docs/pricing, openai.com/api/pricing.
 
-**Recommendation**: start with a small, low-cost model for rewording, with a monthly budget of about USD 10. Turn on research refresh only for a super admin. Set the price variables from the provider's current price list so that cost tracking is accurate.
+**Estimated cost with Claude Haiku 5.5** (assumptions, not measurements):
 
-**Without a key**, everything except AI rewording and live web research works.
+- One advisor answer ≈ 2,000 input + 400 output tokens ≈ **USD 0.0004**. 1,000 questions a month ≈ USD 0.40.
+- One research refresh ≈ 5 searches + ~30,000 input + 2,500 output tokens ≈ **USD 0.05–0.06**. Daily refresh ≈ USD 1.80 a month.
+- **Expected total: under USD 3 a month.** It is capped by `AI_MONTHLY_BUDGET_USD` (default 10), and the default cost-tracking prices match Haiku 5.5.
+
+**Recommendation**: Anthropic Claude Haiku 5.5. It is the cheapest of the three at list price, it is the only one wired for live web research here, and Anthropic's commercial terms say API inputs are not used for model training by default. Gemini's free tier suits experiments but not confidential company figures.
+
+**Without a key**, everything except AI rewording, Amharic replies and live web research works.
 
 ## 11. Limitations
 
