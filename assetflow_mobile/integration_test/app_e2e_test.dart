@@ -52,6 +52,35 @@ Future<void> idle(WidgetTester tester, [int ms = 1000]) async {
 /// The home heading (rendered with a non-breaking space in "Asset Manager").
 final heading = find.byWidgetPredicate((w) => w is Text && (w.data ?? '').replaceAll('\u00A0', ' ') == AppConfig.appName);
 
+/// Closes the soft keyboard and waits until the layout stops moving, so
+/// the next tap is aimed at where the widget really is.
+Future<void> settleKeyboard(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  final end = DateTime.now().add(const Duration(seconds: 6));
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (tester.view.viewInsets.bottom == 0) break;
+  }
+  await idle(tester, 600);
+}
+
+/// Types into a form field after bringing it on screen.
+Future<void> type(WidgetTester tester, Finder target, String text) async {
+  await settleKeyboard(tester);
+  await tester.ensureVisible(target);
+  await idle(tester, 400);
+  await tester.enterText(target, text);
+  await idle(tester, 300);
+}
+
+/// Taps a form's Save button once the keyboard is closed and it is visible.
+Future<void> tapSave(WidgetTester tester) async {
+  await settleKeyboard(tester);
+  await tester.ensureVisible(saveButton);
+  await idle(tester, 500);
+  await tester.tap(saveButton);
+}
+
 Finder tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 /// Matches FilledButton and its subclasses (e.g. FilledButton.icon).
@@ -72,6 +101,7 @@ Future<void> tapAndWait(WidgetTester tester, Finder target, Finder expected) asy
 /// Opens an AppSelect by its label and picks [option]; long lists open a
 /// searchable sheet, short ones an anchored menu.
 Future<void> choose(WidgetTester tester, String label, String option, {String? search}) async {
+  await settleKeyboard(tester);
   final select = find.text(label).last;
   await tester.ensureVisible(select);
   await idle(tester, 400);
@@ -84,12 +114,14 @@ Future<void> choose(WidgetTester tester, String label, String option, {String? s
   await waitFor(tester, find.text(option));
   await tester.tap(find.text(option).last);
   await idle(tester, 800);
+  await settleKeyboard(tester);
 }
 
 Future<void> signIn(WidgetTester tester) async {
   await waitFor(tester, find.text('Sign In'));
   await tester.enterText(find.byType(TextField).first, _email);
   await tester.enterText(find.byType(TextField).last, _password);
+  await settleKeyboard(tester);
   await tapAndWait(tester, find.text('Sign In'), find.text('Cash & bank balance'));
 }
 
@@ -101,17 +133,17 @@ Future<void> recordEntry(WidgetTester tester, {required String kind, required St
   await choose(tester, isRevenue ? 'Deposit to account' : 'Paid from account', 'Main Cash');
   final category = Fmt.humanize(isRevenue ? revenueCategories.first : expenseCategories.first);
   await choose(tester, 'Category', category, search: category);
-  await tester.enterText(field('Amount (ETB)'), amount);
-  await tester.enterText(field('Description (optional)'), note);
-  await tester.ensureVisible(saveButton);
-  await idle(tester, 400);
-  await tester.tap(saveButton);
+  await type(tester, field('Amount (ETB)'), amount);
+  await type(tester, field('Description (optional)'), note);
+  await tapSave(tester);
   await waitGone(tester, find.text(isRevenue ? 'Record revenue' : 'Record expense'));
   await idle(tester);
 }
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // a tap that would land on a different widget fails the test immediately
+  WidgetController.hitTestWarningShouldBeFatal = true;
 
   testWidgets('real-user journey against the live API', (tester) async {
     expect(_password, isNotEmpty, reason: 'pass --dart-define=E2E_PASSWORD');
@@ -126,9 +158,7 @@ void main() {
 
     // 2. Validation: an empty expense form is refused with field errors.
     await tapAndWait(tester, button('Expense'), find.text('Record expense'));
-    await tester.ensureVisible(saveButton);
-    await idle(tester, 400);
-    await tester.tap(saveButton);
+    await tapSave(tester);
     await waitFor(tester, find.text('Choose a business unit'));
     Navigator.of(tester.element(find.text('Record expense'))).pop(); // close the sheet
     await waitGone(tester, find.text('Record expense'));
@@ -147,20 +177,17 @@ void main() {
     await tapAndWait(tester, tab('Assets'), find.text('Vehicles & machines'));
     await tapAndWait(tester, find.text('Vehicles & machines'), find.text('Register'));
     await tapAndWait(tester, find.text('Register'), find.text('Register vehicle or machine'));
-    await tester.enterText(field('Name / asset number'), assetName);
-    await tester.enterText(field('Plate number'), 'E2E-1');
-    await tester.ensureVisible(saveButton);
-    await idle(tester, 400);
-    await tester.tap(saveButton);
+    await type(tester, field('Name / asset number'), assetName);
+    await type(tester, field('Plate number'), 'E2E-1');
+    await tapSave(tester);
     await waitGone(tester, find.text('Register vehicle or machine'));
-    await tester.enterText(find.byType(TextField).first, assetName); // list search
+    await type(tester, find.byType(TextField).first, assetName); // list search
+    await settleKeyboard(tester);
     await waitFor(tester, find.text(assetName));
     await tapAndWait(tester, find.text(assetName), find.text('E2E-1'));
     await tapAndWait(tester, find.byTooltip('Edit'), find.text('Edit $assetName'));
-    await tester.enterText(field('Plate number'), 'E2E-2');
-    await tester.ensureVisible(saveButton);
-    await idle(tester, 400);
-    await tester.tap(saveButton);
+    await type(tester, field('Plate number'), 'E2E-2');
+    await tapSave(tester);
     await waitGone(tester, find.text('Edit $assetName'));
     await waitFor(tester, find.text('E2E-2'));
     await idle(tester);
@@ -178,11 +205,9 @@ void main() {
     await tapAndWait(tester, tab('More'), find.text('Cash & bank accounts'));
     await tapAndWait(tester, find.text('Cash & bank accounts'), find.text('Main Cash'));
     await tapAndWait(tester, find.byTooltip('New account'), field('Name'));
-    await tester.enterText(field('Name'), accountName);
-    await tester.enterText(field('Opening balance'), '500');
-    await tester.ensureVisible(saveButton);
-    await idle(tester, 600);
-    await tester.tap(saveButton);
+    await type(tester, field('Name'), accountName);
+    await type(tester, field('Opening balance'), '500');
+    await tapSave(tester);
     await waitGone(tester, saveButton);
     await waitFor(tester, find.text(accountName));
     await idle(tester);
