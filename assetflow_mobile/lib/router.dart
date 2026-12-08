@@ -8,6 +8,7 @@ import 'features/accounts/accounts_screen.dart';
 import 'features/assets/assets_screen.dart';
 import 'features/audit/audit_screen.dart';
 import 'features/dashboard/dashboard_screen.dart';
+import 'features/intelligence/intelligence_screen.dart';
 import 'features/more/more_screen.dart';
 import 'features/notifications/notifications_screen.dart';
 import 'features/project/project_screen.dart';
@@ -66,6 +67,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/accounts', builder: (_, __) => const AccountsScreen()),
       GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
       GoRoute(path: '/audit', builder: (_, __) => const AuditScreen()),
+      GoRoute(path: '/intelligence', builder: (_, __) => const IntelligenceScreen()),
     ],
   );
 });

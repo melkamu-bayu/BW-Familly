@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -136,6 +137,17 @@ FakeApi realisticApi() {
       'total': 1,
     })
     ..on('GET /projects/gold-mining/dashboard', {'name': 'Gold mining — Shakiso', 'status': 'active', 'total_investment': 3200000, 'total_expenses': 940000, 'total_revenue': 1350000, 'net_profit': 410000, 'roi': 12.8});
+  // BW AI Business Intelligence: real API responses (test/fixtures/bi).
+  Map<String, dynamic> bi(String n) => jsonDecode(File('test/fixtures/bi/$n.json').readAsStringSync()) as Map<String, dynamic>;
+  api
+    ..on('GET /intelligence/overview', bi('overview'))
+    ..on('GET /intelligence/alerts', bi('alerts'))
+    ..on('GET /intelligence/market', bi('market'))
+    ..on('GET /intelligence/forecasts', bi('forecasts_ok'))
+    ..on('GET /intelligence/plans', bi('plans_horizon_90d'))
+    ..on('GET /intelligence/simulator/baseline', bi('simulator_baseline'))
+    ..on('POST /intelligence/advisor', bi('advisor'))
+    ..on('POST /intelligence/simulate', bi('simulate'));
   return api;
 }
 

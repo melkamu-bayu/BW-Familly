@@ -18,6 +18,7 @@ const icons: Record<string, ReactNode> = {
   users: <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 10a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6m5 16a6 6 0 0 0-4-5.6" fill="none" stroke="currentColor" strokeWidth="1.8" />,
   log: <path d="M6 3h9l4 4v14H6V3Zm3 7h7M9 14h7M9 18h4" fill="none" stroke="currentColor" strokeWidth="1.8" />,
   db: <path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" fill="none" stroke="currentColor" strokeWidth="1.8" />,
+  spark: <path d="M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6" fill="none" stroke="currentColor" strokeWidth="1.8" />,
   user: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 9a8 8 0 0 1 16 0" fill="none" stroke="currentColor" strokeWidth="1.8" />,
 };
 
@@ -33,6 +34,7 @@ const sections: { title: string; items: NavItem[] }[] = [
     items: [
       { to: '/', label: 'Dashboard', icon: 'dashboard', perm: ['reports', 'read'] },
       { to: '/reports', label: 'Reports', icon: 'chart', perm: ['reports', 'read'] },
+      { to: '/intelligence', label: 'BW AI Business Intelligence', icon: 'spark', perm: ['intelligence', 'read'] },
     ],
   },
   {

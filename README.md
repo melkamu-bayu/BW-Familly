@@ -12,6 +12,7 @@ Business, revenue and expense management for a family business portfolio — veh
 
 - [Architecture](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE_SCHEMA.md) · [API](docs/API_DOCUMENTATION.md)
 - [Mobile audit & admin/mobile feature matrix](docs/MOBILE_AUDIT.md)
+- [BW AI Business Intelligence](docs/AI_BUSINESS_INTELLIGENCE.md): metrics, forecasting method, alerts, market research, advisor, governance and the optional AI provider settings
 - [Deployment guide](docs/DEPLOYMENT_GUIDE.md) · [Testing report](docs/TESTING_REPORT.md) · [Security report](docs/SECURITY_REPORT.md) · [Changelog](CHANGELOG.md)
 
 ## Quick start (local)

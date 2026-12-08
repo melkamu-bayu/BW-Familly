@@ -192,6 +192,36 @@ ALL_RULES = {
 }
 
 
+def check_business_intelligence(db: Session) -> int:
+    """Critical/high BW AI Business Intelligence alerts for decision makers.
+    De-duplicated: the same alert title is not sent again within 7 days,
+    whether or not the earlier one was read."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.intelligence.alerts import evaluate
+    from app.intelligence.ledger import load_ledger
+
+    created = 0
+    since = datetime.now(timezone.utc) - timedelta(days=7)
+    for alert in evaluate(load_ledger(db)):
+        if alert["severity"] not in ("critical", "high"):
+            continue
+        title = f"[{alert['severity'].upper()}] {alert['title']}"[:200]
+        body = f"{alert['what_happened']} Action: {alert['recommended_action']}"
+        for uid in _decision_maker_ids(db):
+            recent = db.execute(select(Notification.id).where(
+                Notification.user_id == uid, Notification.type == "bi_alert", Notification.title == title,
+                Notification.created_at >= since)).first()
+            if recent is None:
+                db.add(Notification(user_id=uid, type="bi_alert", title=title, body=body))
+                db.flush()
+                created += 1
+    return created
+
+
+ALL_RULES["business_intelligence"] = check_business_intelligence
+
+
 def run_all_rules(db: Session) -> tuple[int, list[str]]:
     total_created = 0
     for name, rule_fn in ALL_RULES.items():

@@ -92,6 +92,32 @@ void main() {
       await _snap(tester, '${tag}_07_more');
       router.push('/notifications');
       await _snap(tester, '${tag}_08_notifications');
+
+      router.go('/more');
+      await settle(tester);
+      router.push('/intelligence');
+      await _snap(tester, '${tag}_09_bi_overview');
+      Future<void> biTab(String label, String shot) async {
+        final chip = find.widgetWithText(ChoiceChip, label);
+        // The tab row scrolls away with long content: drag back to the top first.
+        for (var i = 0; i < 6 && chip.evaluate().isEmpty; i++) {
+          await tester.dragFrom(const Offset(200, 300), const Offset(0, 1200));
+          await settle(tester);
+        }
+        await tester.ensureVisible(chip);
+        await settle(tester);
+        await tester.tap(chip);
+        await _snap(tester, shot);
+      }
+      await biTab('Forecasts', '${tag}_10_bi_forecasts');
+      await biTab('Risks', '${tag}_11_bi_risks');
+      await biTab('Market', '${tag}_12_bi_market');
+      await biTab('Advisor', '${tag}_13_bi_advisor');
+      await tester.enterText(find.byKey(const Key('bi-ask')), 'What are the biggest risks?');
+      await tester.tap(find.byKey(const Key('bi-send')));
+      await _snap(tester, '${tag}_14_bi_advisor_answer');
+      await biTab('Growth plan', '${tag}_15_bi_plan');
+      await biTab('What-if', '${tag}_16_bi_simulator');
     }, skip: !_enabled);
 
     testWidgets('screenshot login $tag', (tester) async {
