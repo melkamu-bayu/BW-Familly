@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api_client.dart';
 import '../../core/format.dart';
 import '../../core/outbox_repository.dart';
 import '../../core/sync_service.dart';
@@ -8,6 +9,7 @@ import '../../core/validation/validators.dart';
 import '../../data/entities.dart';
 import '../../data/providers.dart';
 import '../../ui/kit.dart';
+import '../../ui/select.dart';
 
 /// Same category lists as the admin web (Transactions.tsx).
 const revenueCategories = ['trip_income', 'rental_income', 'monthly_rent', 'product_sales', 'gold_sales', 'service_income', 'other'];
@@ -109,7 +111,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'Could not save: $e';
+        _error = describeApiError(e);
       });
     }
   }
@@ -128,11 +130,10 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
           value: units,
           loadingHeight: 56,
           onRetry: () => ref.invalidate(businessUnitsProvider),
-          builder: (list) => DropdownButtonFormField<String>(
+          builder: (list) => AppSelect<String>(
+            label: 'Business unit',
             initialValue: list.any((u) => u.id == _unitId) ? _unitId : null,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Business unit'),
-            items: [for (final u in list) DropdownMenuItem(value: u.id, child: Text('${u.name} · ${u.categoryName}', overflow: TextOverflow.ellipsis))],
+            items: [for (final u in list) SelectItem(u.id, u.name, detail: u.categoryName)],
             onChanged: (v) => setState(() => _unitId = v),
             validator: (v) => v == null ? 'Choose a business unit' : null,
           ),
@@ -141,23 +142,21 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
           value: accounts,
           loadingHeight: 56,
           onRetry: () => ref.invalidate(accountsProvider),
-          builder: (list) => DropdownButtonFormField<String>(
+          builder: (list) => AppSelect<String>(
+            label: widget.kind == 'revenue' ? 'Deposit to account' : 'Paid from account',
             initialValue: _accountId,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: widget.kind == 'revenue' ? 'Deposit to account' : 'Paid from account'),
             items: [
               for (final a in list.where((a) => a.active))
-                DropdownMenuItem(value: a.id, child: Text('${a.name} (${Fmt.money(a.balance, a.currency)})', overflow: TextOverflow.ellipsis)),
+                SelectItem(a.id, a.name, detail: 'Balance ${Fmt.money(a.balance, a.currency)}'),
             ],
             onChanged: (v) => setState(() => _accountId = v),
             validator: (v) => v == null ? 'Choose an account' : null,
           ),
         )),
-        FieldGap(DropdownButtonFormField<String>(
+        FieldGap(AppSelect<String>(
+          label: 'Category',
           initialValue: _category,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Category'),
-          items: [for (final c in categories) DropdownMenuItem(value: c, child: Text(Fmt.humanize(c)))],
+          items: [for (final c in categories) SelectItem(c, Fmt.humanize(c))],
           onChanged: (v) => setState(() => _category = v),
           validator: (v) => v == null ? 'Choose a category' : null,
         )),

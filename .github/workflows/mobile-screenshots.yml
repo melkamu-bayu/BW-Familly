@@ -1,0 +1,48 @@
+name: Mobile screenshots (visual review)
+
+# Renders the app's main screens (real Roboto/Material Icons fonts, fake API
+# with realistic data, 393 dp and 320 dp phones) and publishes the PNGs to
+# the `screenshots` branch for review. Contains no secrets or real data.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [master, screenshots]
+    paths: ["assetflow_mobile/lib/**", "assetflow_mobile/test/screenshots/**", ".github/workflows/mobile-screenshots.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.7"
+          channel: stable
+          cache: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
+      - name: Render screenshots
+        working-directory: assetflow_mobile
+        run: |
+          flutter pub get
+          flutter precache --no-android --no-ios >/dev/null 2>&1 || true
+          ls "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts" | head
+          flutter test --update-goldens --dart-define=SCREENSHOTS=true test/screenshots
+      - name: Publish to the screenshots branch
+        run: |
+          SRC_SHA=$(git rev-parse --short HEAD)
+          SRC_REF="${GITHUB_REF_NAME}"
+          mkdir -p /tmp/shots && cp assetflow_mobile/test/screenshots/shots/*.png /tmp/shots/
+          cd /tmp/shots
+          git init -q -b screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "Screenshots from ${SRC_REF} @ ${SRC_SHA}" > README.md
+          git add -A && git commit -qm "Screenshots from ${SRC_REF} @ ${SRC_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:screenshots

@@ -9,6 +9,7 @@ import '../../data/api.dart';
 import '../../data/entities.dart';
 import '../../data/providers.dart';
 import '../../ui/kit.dart';
+import '../../ui/select.dart';
 import '../../ui/perm.dart';
 import 'properties_screen.dart';
 
@@ -212,19 +213,19 @@ class _RentFormState extends ConsumerState<_RentForm> {
       key: _form,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FormErrorBanner(_error),
-        FieldGap(DropdownButtonFormField<DateTime>(
+        FieldGap(AppSelect<DateTime>(
+          label: 'Billing month',
           initialValue: _month,
-          decoration: const InputDecoration(labelText: 'Billing month'),
-          items: [for (final m in months) DropdownMenuItem(value: m, child: Text(Fmt.isoDate(m).substring(0, 7)))],
+          items: [for (final m in months) SelectItem(m, Fmt.isoDate(m).substring(0, 7))],
           onChanged: (v) => setState(() => _month = v!),
         )),
         if (widget.tenants.any((t) => t.active))
-          FieldGap(DropdownButtonFormField<String?>(
+          FieldGap(AppSelect<String?>(
+            label: 'Tenant (optional)',
             initialValue: _tenantId,
-            decoration: const InputDecoration(labelText: 'Tenant (optional)'),
             items: [
-              const DropdownMenuItem<String?>(value: null, child: Text('—')),
-              for (final t in widget.tenants.where((t) => t.active)) DropdownMenuItem<String?>(value: t.id, child: Text(t.name)),
+              const SelectItem<String?>(null, 'Not linked to a tenant'),
+              for (final t in widget.tenants.where((t) => t.active)) SelectItem<String?>(t.id, t.name),
             ],
             onChanged: (v) => setState(() => _tenantId = v),
           )),
@@ -238,11 +239,10 @@ class _RentFormState extends ConsumerState<_RentForm> {
         FieldGap(AsyncBlock<List<Account>>(
           value: accounts,
           loadingHeight: 56,
-          builder: (list) => DropdownButtonFormField<String>(
+          builder: (list) => AppSelect<String>(
+            label: 'Received into',
             initialValue: _accountId,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Received into'),
-            items: [for (final a in list.where((a) => a.active)) DropdownMenuItem(value: a.id, child: Text(a.name))],
+            items: [for (final a in list.where((a) => a.active)) SelectItem(a.id, a.name, detail: 'Balance ${Fmt.money(a.balance, a.currency)}')],
             onChanged: (v) => setState(() => _accountId = v),
             validator: (v) => v == null ? 'Choose the account that received the money' : null,
           ),

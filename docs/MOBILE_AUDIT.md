@@ -1,6 +1,6 @@
 # Mobile app audit and redevelopment (v2.0.0)
 
-App: **BwFamilly Asset Manager** (`assetflow_mobile/`, Flutter, Android).
+App: **BW Familly Asset Manager** (`assetflow_mobile/`, Flutter, Android).
 Companion to the admin web (`assetflow-admin/`); both use the same API
 (`/api/v1`) and the same role/permission model.
 

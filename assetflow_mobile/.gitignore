@@ -12,3 +12,4 @@ ios/.symlinks/
 android/.gradle/
 android/local.properties
 *.g.dart
+test/screenshots/shots/

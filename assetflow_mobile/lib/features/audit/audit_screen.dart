@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../data/entities.dart';
 import '../../data/providers.dart';
 import '../../ui/kit.dart';
+import '../../ui/select.dart';
 import '../../ui/perm.dart';
 
 const auditEntities = [
@@ -40,26 +41,26 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
       children: [
         Row(children: [
           Expanded(
-            child: DropdownButtonFormField<String?>(
+            child: AppSelect<String?>(
+              label: 'Entity',
+              dense: true,
               initialValue: _q.entityType,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Entity', isDense: true),
               items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('All')),
-                for (final e in auditEntities) DropdownMenuItem<String?>(value: e, child: Text(Fmt.humanize(e))),
+                const SelectItem<String?>(null, 'All'),
+                for (final e in auditEntities) SelectItem<String?>(e, Fmt.humanize(e)),
               ],
               onChanged: (v) => setState(() => _q = (entityType: v, action: _q.action, page: 1)),
             ),
           ),
           const Gap(8),
           Expanded(
-            child: DropdownButtonFormField<String?>(
+            child: AppSelect<String?>(
+              label: 'Action',
+              dense: true,
               initialValue: _q.action,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Action', isDense: true),
               items: [
-                const DropdownMenuItem<String?>(value: null, child: Text('All')),
-                for (final a in auditActions) DropdownMenuItem<String?>(value: a, child: Text(Fmt.humanize(a))),
+                const SelectItem<String?>(null, 'All'),
+                for (final a in auditActions) SelectItem<String?>(a, Fmt.humanize(a)),
               ],
               onChanged: (v) => setState(() => _q = (entityType: _q.entityType, action: v, page: 1)),
             ),

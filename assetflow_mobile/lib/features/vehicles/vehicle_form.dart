@@ -5,6 +5,7 @@ import '../../core/validation/validators.dart';
 import '../../data/api.dart';
 import '../../data/entities.dart';
 import '../../ui/kit.dart';
+import '../../ui/select.dart';
 
 Future<bool> openVehicleForm(BuildContext context, {Vehicle? vehicle}) async {
   final saved = await showFormSheet<bool>(
@@ -94,12 +95,12 @@ class _VehicleFormState extends State<_VehicleForm> {
         FormErrorBanner(_error),
         if (v == null) ...[
           text(_name, 'Name / asset number', max: 150, validator: (x) => Validators.requiredText(x, field: 'Name')),
-          FieldGap(DropdownButtonFormField<String>(
+          FieldGap(AppSelect<String>(
+            label: 'Category',
             initialValue: _category,
-            decoration: const InputDecoration(labelText: 'Category'),
             items: const [
-              DropdownMenuItem(value: 'VEHICLES', child: Text('Vehicle')),
-              DropdownMenuItem(value: 'MACHINES', child: Text('Machine (heavy equipment)')),
+              SelectItem('VEHICLES', 'Vehicle'),
+              SelectItem('MACHINES', 'Machine (heavy equipment)'),
             ],
             onChanged: (x) => setState(() => _category = x!),
           )),
@@ -116,10 +117,10 @@ class _VehicleFormState extends State<_VehicleForm> {
         }),
         text(_driver, 'Driver / operator', max: 150),
         text(_mileage, 'Mileage (km)', keyboard: TextInputType.number, validator: (x) => double.tryParse((x ?? '').trim()) == null || double.parse(x!.trim()) < 0 ? 'Enter a number' : null),
-        FieldGap(DropdownButtonFormField<String>(
+        FieldGap(AppSelect<String>(
+          label: 'Status',
           initialValue: _status,
-          decoration: const InputDecoration(labelText: 'Status'),
-          items: [for (final s in vehicleStatuses) DropdownMenuItem(value: s, child: Text(s[0].toUpperCase() + s.substring(1)))],
+          items: [for (final s in vehicleStatuses) SelectItem(s, s[0].toUpperCase() + s.substring(1))],
           onChanged: (x) => setState(() => _status = x!),
         )),
         DateField(label: 'Insurance expiry', value: _insurance, allowFuture: true, onChanged: (d) => setState(() => _insurance = d)),

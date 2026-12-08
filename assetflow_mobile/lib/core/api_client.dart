@@ -18,7 +18,7 @@ String describeApiError(Object error, {String fallback = 'Something went wrong. 
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.connectionError:
-        return 'No connection to the BwFamilly Asset Manager server. Check your internet and try again.';
+        return 'No connection to the BW Familly Asset Manager server. Check your internet and try again.';
       default:
         break;
     }

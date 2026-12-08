@@ -22,6 +22,10 @@ class PageScaffold extends StatelessWidget {
   final Widget? floatingActionButton;
   final bool showBack;
 
+  /// Replaces the app bar with a custom header that scrolls with the page
+  /// (used by the branded home screen). [title] still names the page.
+  final Widget? header;
+
   const PageScaffold({
     super.key,
     required this.title,
@@ -31,15 +35,17 @@ class PageScaffold extends StatelessWidget {
     this.onRefresh,
     this.floatingActionButton,
     this.showBack = false,
+    this.header,
   });
 
   @override
   Widget build(BuildContext context) {
     final list = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+      padding: EdgeInsets.fromLTRB(16, header == null ? 4 : 8, 16, 96),
       children: [
-        if (subtitle != null)
+        if (header != null) header!,
+        if (subtitle != null && header == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(subtitle!, style: const TextStyle(color: AppTheme.text2)),
@@ -48,14 +54,16 @@ class PageScaffold extends StatelessWidget {
       ],
     );
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: showBack,
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 21)),
-        actions: [...actions, const SizedBox(width: 4)],
-      ),
+      appBar: header != null
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: showBack,
+              title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 21)),
+              actions: [...actions, const SizedBox(width: 4)],
+            ),
       floatingActionButton: floatingActionButton,
       body: SafeArea(
-        top: false,
+        top: header != null,
         child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list),
       ),
     );

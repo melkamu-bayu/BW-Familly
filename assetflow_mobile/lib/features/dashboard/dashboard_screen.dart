@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/providers.dart';
@@ -29,6 +30,7 @@ class DashboardScreen extends ConsumerWidget {
       ref.invalidate(weeklyTrendProvider);
       ref.invalidate(categoryPerformanceProvider);
       ref.invalidate(insightsProvider);
+      ref.invalidate(unreadCountProvider);
       if (canShop) ref.invalidate(productsProvider);
       try {
         await ref.read(summaryProvider.future);
@@ -40,12 +42,13 @@ class DashboardScreen extends ConsumerWidget {
     final firstName = (user?.fullName ?? '').split(' ').first;
 
     return PageScaffold(
-      title: 'Dashboard',
-      subtitle: firstName.isEmpty ? null : 'Welcome back, $firstName.',
+      title: AppConfig.appName,
       onRefresh: refresh,
-      actions: [
-        IconButton(tooltip: 'Notifications', onPressed: () => context.push('/notifications'), icon: const Icon(Icons.notifications_outlined)),
-      ],
+      header: BrandHeader(
+        greeting: firstName.isEmpty ? null : 'Welcome back, $firstName.',
+        unread: ref.watch(unreadCountProvider).valueOrNull ?? 0,
+        onNotifications: () => context.push('/notifications'),
+      ),
       children: [
         AsyncBlock(
           value: summary,
@@ -152,6 +155,57 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Home-page header: the BW Familly logo, the product name and the
+/// greeting, with the notification bell aligned to the logo.
+class BrandHeader extends StatelessWidget {
+  final String? greeting;
+  final int unread;
+  final VoidCallback onNotifications;
+  const BrandHeader({super.key, this.greeting, required this.unread, required this.onNotifications});
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    // 64 dp on a typical phone, never below 52 or above 88 (tablets/landscape).
+    final logo = (width * 0.17).clamp(52.0, 88.0);
+    final titleSize = width < 360 ? 19.0 : (width < 600 ? 21.0 : 24.0);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Semantics(
+          label: 'BW Familly logo',
+          image: true,
+          child: Image.asset('assets/bw_logo.png', width: logo, height: logo, fit: BoxFit.contain, cacheWidth: 264),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              AppConfig.appName,
+              softWrap: true,
+              maxLines: 2,
+              style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, color: AppTheme.navy, height: 1.15, letterSpacing: -0.2),
+            ),
+            if (greeting != null) ...[
+              const SizedBox(height: 4),
+              Text(greeting!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.text2, fontSize: 14)),
+            ],
+          ]),
+        ),
+        IconButton(
+          tooltip: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
+          onPressed: onNotifications,
+          icon: Badge(
+            isLabelVisible: unread > 0,
+            label: Text(unread > 99 ? '99+' : '$unread'),
+            child: const Icon(Icons.notifications_outlined, color: AppTheme.navy),
+          ),
+        ),
+      ]),
     );
   }
 }
