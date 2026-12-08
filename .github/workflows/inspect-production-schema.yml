@@ -23,3 +23,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: python scripts/inspect_schema.py
+      - name: Data availability profile (READ ONLY, aggregates only)
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: python scripts/data_profile.py
