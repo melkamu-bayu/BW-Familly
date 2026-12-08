@@ -57,6 +57,8 @@ class MoreScreen extends ConsumerWidget {
         _header('BUSINESS'),
         Card(
           child: Column(children: [
+            if (ref.can('intelligence', 'read'))
+              _link(context, Icons.auto_graph, 'BW AI Business Intelligence', '/intelligence', subtitle: 'Health, forecasts, risks, advisor, growth plan'),
             if (ref.can('accounts', 'read')) _link(context, Icons.account_balance_wallet_outlined, 'Cash & bank accounts', '/accounts'),
             _link(
               context,
