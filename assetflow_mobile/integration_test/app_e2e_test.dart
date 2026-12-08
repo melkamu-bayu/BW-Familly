@@ -181,10 +181,11 @@ void main() {
     await type(tester, field('Plate number'), 'E2E-1');
     await tapSave(tester);
     await waitGone(tester, find.text('Register vehicle or machine'));
-    await type(tester, find.byType(TextField).first, assetName); // list search
     await settleKeyboard(tester);
     await waitFor(tester, find.text(assetName));
-    await tapAndWait(tester, find.text(assetName), find.text('E2E-1'));
+    final row = find.ancestor(of: find.text(assetName), matching: find.byType(ListTile));
+    await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
+    await tapAndWait(tester, row, find.text('E2E-1'));
     await tapAndWait(tester, find.byTooltip('Edit'), find.text('Edit $assetName'));
     await type(tester, field('Plate number'), 'E2E-2');
     await tapSave(tester);
