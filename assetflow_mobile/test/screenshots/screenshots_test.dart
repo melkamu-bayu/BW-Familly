@@ -99,6 +99,11 @@ void main() {
       await _snap(tester, '${tag}_09_bi_overview');
       Future<void> biTab(String label, String shot) async {
         final chip = find.widgetWithText(ChoiceChip, label);
+        // The tab row scrolls away with long content: drag back to the top first.
+        for (var i = 0; i < 6 && chip.evaluate().isEmpty; i++) {
+          await tester.dragFrom(const Offset(200, 300), const Offset(0, 1200));
+          await settle(tester);
+        }
         await tester.ensureVisible(chip);
         await settle(tester);
         await tester.tap(chip);

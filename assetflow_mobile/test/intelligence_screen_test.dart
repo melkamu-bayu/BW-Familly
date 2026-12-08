@@ -104,13 +104,15 @@ void main() {
     await tester.enterText(find.byKey(const Key('sim-monthly_operating_costs')), '80000');
     await tester.enterText(find.byKey(const Key('sim-price_change_pct')), '10');
     final run = find.text('Run simulation');
-    await tester.scrollUntilVisible(run, 300, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(run);
+    await tester.pumpAndSettle();
     await tester.tap(run);
     await settle(tester);
     final body = api.calls('POST', '/intelligence/simulate').single.body as Map;
     expect((body['baseline'] as Map)['monthly_revenue'], 300000);
     expect((body['assumptions'] as Map)['price_change_pct'], 10);
-    await tester.scrollUntilVisible(find.byKey(const Key('bi-sim-result')), 300, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.byKey(const Key('bi-sim-result')));
+    await tester.pump();
     expect(find.textContaining('not recorded in the accounts'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
