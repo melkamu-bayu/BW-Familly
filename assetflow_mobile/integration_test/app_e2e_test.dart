@@ -64,13 +64,20 @@ Future<void> settleKeyboard(WidgetTester tester) async {
   await idle(tester, 600);
 }
 
-/// Types into a form field after bringing it on screen.
+/// Types into a form field after bringing it on screen, and checks the
+/// field really holds the text (on a device the first keystrokes can be
+/// lost if they arrive before the field has connected to text input).
 Future<void> type(WidgetTester tester, Finder target, String text) async {
-  await settleKeyboard(tester);
-  await tester.ensureVisible(target);
-  await idle(tester, 400);
-  await tester.enterText(target, text);
-  await idle(tester, 300);
+  for (var attempt = 1; attempt <= 3; attempt++) {
+    await settleKeyboard(tester);
+    await tester.ensureVisible(target);
+    await idle(tester, 400);
+    await tester.enterText(target, text);
+    await idle(tester, 400);
+    final editable = tester.widget<EditableText>(find.descendant(of: target, matching: find.byType(EditableText)));
+    if (editable.controller.text == text) return;
+  }
+  throw TestFailure('Could not type "$text" into $target\nOn screen: ${screenTexts()}');
 }
 
 /// Taps a form's Save button once the keyboard is closed and it is visible.
