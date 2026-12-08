@@ -9,6 +9,7 @@ import '../../data/api.dart';
 import '../../data/entities.dart';
 import '../../data/providers.dart';
 import '../../ui/kit.dart';
+import '../../ui/select.dart';
 import '../../ui/perm.dart';
 
 const projectCategories = ['equipment', 'fuel', 'labor', 'transportation', 'materials', 'licensing', 'security', 'gold_sale', 'other'];
@@ -59,6 +60,14 @@ class ProjectScreen extends ConsumerWidget {
                       alignment: Alignment.centerLeft,
                       child: PopupMenuButton<String>(
                         tooltip: 'Change status',
+                        // open just below the trigger instead of covering it
+                        position: PopupMenuPosition.under,
+                        offset: const Offset(0, kMenuGap),
+                        color: Colors.white,
+                        surfaceTintColor: Colors.transparent,
+                        elevation: 6,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppTheme.border)),
+                        constraints: const BoxConstraints(minWidth: 200),
                         itemBuilder: (_) => [
                           for (final s in projectStatuses)
                             if (s != d.status) PopupMenuItem(value: s, child: Text(Fmt.humanize(s))),
@@ -173,31 +182,31 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       key: _form,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FormErrorBanner(_error),
-        FieldGap(DropdownButtonFormField<String>(
+        FieldGap(AppSelect<String>(
+          label: 'Type',
           initialValue: _type,
-          decoration: const InputDecoration(labelText: 'Type'),
           items: const [
-            DropdownMenuItem(value: 'investment', child: Text('Investment')),
-            DropdownMenuItem(value: 'expense', child: Text('Expense')),
-            DropdownMenuItem(value: 'revenue', child: Text('Revenue')),
+            SelectItem('investment', 'Investment'),
+            SelectItem('expense', 'Expense'),
+            SelectItem('revenue', 'Revenue'),
           ],
           onChanged: (v) => setState(() => _type = v!),
         )),
-        FieldGap(DropdownButtonFormField<String>(
+        FieldGap(AppSelect<String>(
+          label: 'Category',
           initialValue: _category,
-          decoration: const InputDecoration(labelText: 'Category'),
-          items: [for (final c in projectCategories) DropdownMenuItem(value: c, child: Text(Fmt.humanize(c)))],
+          items: [for (final c in projectCategories) SelectItem(c, Fmt.humanize(c))],
           onChanged: (v) => setState(() => _category = v!),
         )),
         FieldGap(TextFormField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount (ETB)'), validator: Validators.amount)),
         DateField(label: 'Date', value: _date, onChanged: (d) => setState(() => _date = d)),
-        FieldGap(DropdownButtonFormField<String?>(
+        FieldGap(AppSelect<String?>(
+          label: 'Account (optional)',
+          helperText: 'Choose one if cash actually moved',
           initialValue: _accountId,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Account (optional)', helperText: 'Choose one if cash actually moved'),
           items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('—')),
-            for (final a in accounts) DropdownMenuItem<String?>(value: a.id, child: Text(a.name)),
+            const SelectItem<String?>(null, 'No account (no cash moved)'),
+            for (final a in accounts) SelectItem<String?>(a.id, a.name, detail: 'Balance ${Fmt.money(a.balance, a.currency)}'),
           ],
           onChanged: (v) => setState(() => _accountId = v),
         )),

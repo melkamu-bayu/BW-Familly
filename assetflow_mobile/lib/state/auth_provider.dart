@@ -109,8 +109,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (status == 429) return 'Too many failed attempts. Please wait a few minutes and try again.';
       if (status == 403) return 'Your account is not allowed to sign in.';
       if (status == 404) return 'Authentication service was not found.';
-      if (status != null && status >= 500) return 'The BwFamilly Asset Manager server had a problem. Please try again shortly.';
-      return 'Unable to reach the BwFamilly Asset Manager server. Please try again.';
+      if (status != null && status >= 500) return 'The BW Familly Asset Manager server had a problem. Please try again shortly.';
+      return 'Unable to reach the BW Familly Asset Manager server. Please try again.';
     } catch (_) {
       return 'Unable to sign in. Please try again.';
     }

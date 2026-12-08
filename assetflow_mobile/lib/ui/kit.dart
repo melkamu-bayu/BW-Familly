@@ -22,6 +22,10 @@ class PageScaffold extends StatelessWidget {
   final Widget? floatingActionButton;
   final bool showBack;
 
+  /// Replaces the app bar with a custom header that scrolls with the page
+  /// (used by the branded home screen). [title] still names the page.
+  final Widget? header;
+
   const PageScaffold({
     super.key,
     required this.title,
@@ -31,15 +35,17 @@ class PageScaffold extends StatelessWidget {
     this.onRefresh,
     this.floatingActionButton,
     this.showBack = false,
+    this.header,
   });
 
   @override
   Widget build(BuildContext context) {
     final list = ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+      padding: EdgeInsets.fromLTRB(16, header == null ? 4 : 8, 16, 96),
       children: [
-        if (subtitle != null)
+        if (header != null) header!,
+        if (subtitle != null && header == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(subtitle!, style: const TextStyle(color: AppTheme.text2)),
@@ -48,14 +54,16 @@ class PageScaffold extends StatelessWidget {
       ],
     );
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: showBack,
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 21)),
-        actions: [...actions, const SizedBox(width: 4)],
-      ),
+      appBar: header != null
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: showBack,
+              title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 21)),
+              actions: [...actions, const SizedBox(width: 4)],
+            ),
       floatingActionButton: floatingActionButton,
       body: SafeArea(
-        top: false,
+        top: header != null,
         child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list),
       ),
     );
@@ -123,8 +131,9 @@ class KpiTile extends StatelessWidget {
             Row(children: [
               if (icon != null) ...[Icon(icon, size: 16, color: AppTheme.text2), const Gap(6)],
               Expanded(
+                // two lines so labels such as "Cash & bank balance" are never cut on small phones
                 child: Text(label,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.text2, fontSize: 12.5)),
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.text2, fontSize: 12.5, height: 1.25)),
               ),
             ]),
             const Gap(6),
@@ -135,7 +144,7 @@ class KpiTile extends StatelessWidget {
             ),
             if (sub != null) ...[
               const Gap(3),
-              Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.muted, fontSize: 11.5)),
+              Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppTheme.muted, fontSize: 11.5, height: 1.25)),
             ],
           ],
         ),
@@ -154,10 +163,22 @@ class KpiGrid extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       final columns = c.maxWidth > 560 ? 4 : 2;
       final w = (c.maxWidth - (columns - 1) * 8) / columns;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tiles) SizedBox(width: w, child: t)]),
-      );
+      // Rows of equal-height tiles, so a label that wraps on a small phone
+      // does not leave its neighbour shorter.
+      final rows = <Widget>[];
+      for (var i = 0; i < tiles.length; i += columns) {
+        final row = tiles.sublist(i, i + columns > tiles.length ? tiles.length : i + columns);
+        rows.add(IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var j = 0; j < columns; j++) ...[
+              if (j > 0) const SizedBox(width: 8),
+              SizedBox(width: w, child: j < row.length ? row[j] : const SizedBox.shrink()),
+            ],
+          ]),
+        ));
+        if (i + columns < tiles.length) rows.add(const SizedBox(height: 8));
+      }
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(children: rows));
     });
   }
 }

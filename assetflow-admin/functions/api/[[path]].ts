@@ -14,7 +14,7 @@ interface Env {
   API: { fetch: (request: Request) => Promise<Response> };
 }
 
-const BUSY = 'The BwFamilly Asset Manager server is busy. Please try again in a moment.';
+const BUSY = 'The BW Familly Asset Manager server is busy. Please try again in a moment.';
 
 const json = (status: number, error: string) =>
   new Response(JSON.stringify({ success: false, error, detail: error }), {

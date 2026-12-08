@@ -9,6 +9,7 @@ import '../../data/api.dart';
 import '../../data/entities.dart';
 import '../../data/providers.dart';
 import '../../ui/kit.dart';
+import '../../ui/select.dart';
 import '../../ui/perm.dart';
 
 /// Cash, bank and mobile-money accounts + transfers (admin web: Accounts.tsx).
@@ -178,10 +179,10 @@ class _AccountFormState extends State<_AccountForm> {
         FormErrorBanner(_error),
         FieldGap(TextFormField(controller: _name, maxLength: 100, decoration: const InputDecoration(labelText: 'Name', counterText: ''), validator: (v) => Validators.requiredText(v, field: 'Name'))),
         if (!editing)
-          FieldGap(DropdownButtonFormField<String>(
+          FieldGap(AppSelect<String>(
+            label: 'Type',
             initialValue: _type,
-            decoration: const InputDecoration(labelText: 'Type'),
-            items: [for (final t in ['cash', 'bank', 'mobile_money', 'other']) DropdownMenuItem(value: t, child: Text(Fmt.humanize(t)))],
+            items: [for (final t in ['cash', 'bank', 'mobile_money', 'other']) SelectItem(t, Fmt.humanize(t))],
             onChanged: (v) => setState(() => _type = v!),
           )),
         FieldGap(TextFormField(controller: _number, maxLength: 60, decoration: const InputDecoration(labelText: 'Account number (optional)', counterText: ''))),
@@ -196,17 +197,17 @@ class _AccountFormState extends State<_AccountForm> {
           },
         )),
         if (!editing)
-          FieldGap(DropdownButtonFormField<String>(
+          FieldGap(AppSelect<String>(
+            label: 'Currency',
             initialValue: _currency,
-            decoration: const InputDecoration(labelText: 'Currency'),
-            items: const [DropdownMenuItem(value: 'ETB', child: Text('ETB')), DropdownMenuItem(value: 'USD', child: Text('USD')), DropdownMenuItem(value: 'EUR', child: Text('EUR'))],
+            items: const [SelectItem('ETB', 'ETB'), SelectItem('USD', 'USD'), SelectItem('EUR', 'EUR')],
             onChanged: (v) => setState(() => _currency = v!),
           )),
         if (editing)
-          FieldGap(DropdownButtonFormField<String>(
+          FieldGap(AppSelect<String>(
+            label: 'Status',
             initialValue: _status,
-            decoration: const InputDecoration(labelText: 'Status'),
-            items: const [DropdownMenuItem(value: 'active', child: Text('Active')), DropdownMenuItem(value: 'inactive', child: Text('Inactive'))],
+            items: const [SelectItem('active', 'Active'), SelectItem('inactive', 'Inactive')],
             onChanged: (v) => setState(() => _status = v!),
           )),
         SubmitButton(label: 'Save', busy: _busy, onPressed: _save),
@@ -263,13 +264,12 @@ class _TransferFormState extends State<_TransferForm> {
   @override
   Widget build(BuildContext context) {
     final from = widget.accounts.firstWhere((a) => a.id == _from);
-    DropdownButtonFormField<String> picker(String label, String value, ValueChanged<String> set) => DropdownButtonFormField<String>(
-          initialValue: value,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: label),
-          items: [for (final a in widget.accounts) DropdownMenuItem(value: a.id, child: Text(a.name))],
-          onChanged: (v) => setState(() => set(v!)),
-        );
+    AppSelect<String> picker(String label, String value, ValueChanged<String> set) => AppSelect<String>(
+      label: label,
+      initialValue: value,
+      items: [for (final a in widget.accounts) SelectItem(a.id, a.name, detail: 'Balance ${Fmt.money(a.balance, a.currency)}')],
+      onChanged: (v) => setState(() => set(v!)),
+    );
     return Form(
       key: _form,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

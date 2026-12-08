@@ -51,7 +51,6 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   # In-memory SQLite for unit-testing the offline outbox without a device.
   sqflite_common_ffi: ^2.3.4
-  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true

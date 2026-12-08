@@ -59,9 +59,6 @@ jobs:
       - name: Unit and widget tests
         run: flutter test --reporter expanded
 
-      - name: Generate launcher icons
-        run: dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
-
       - name: Configure release signing (only when secrets are present)
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -179,6 +176,19 @@ jobs:
       - name: Resolve dependencies
         working-directory: assetflow_mobile
         run: flutter pub get
+      - name: Record balances before the journey
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          base = "http://127.0.0.1:8000/api/v1"
+          req = urllib.request.Request(base + "/auth/login", data=json.dumps({"email": "admin@assetflow.app", "password": os.environ["SEED_ADMIN_PASSWORD"]}).encode(), headers={"Content-Type": "application/json"})
+          token = json.load(urllib.request.urlopen(req))["access_token"]
+          accts = json.load(urllib.request.urlopen(urllib.request.Request(base + "/accounts", headers={"Authorization": "Bearer " + token})))
+          accts = accts["items"] if isinstance(accts, dict) else accts
+          main = next(a for a in accts if a["name"] == "Main Cash")
+          open("/tmp/main_cash_before", "w").write(str(main["current_balance"]))
+          print("Main Cash before:", main["current_balance"])
+          PY
       - name: Run integration tests on an Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -190,16 +200,39 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: assetflow_mobile
           script: flutter test integration_test --reporter expanded --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1 --dart-define=E2E_EMAIL=admin@assetflow.app --dart-define=E2E_PASSWORD=$SEED_ADMIN_PASSWORD
-      - name: Verify the account the app created exists server-side
+      - name: API log (on failure)
+        if: failure()
+        run: tail -n 80 /tmp/api.log
+      - name: Verify on the server what the app wrote
         run: |
-          TOKEN=$(curl -sf -X POST http://127.0.0.1:8000/api/v1/auth/login -H 'Content-Type: application/json' \
-            -d "{\"email\":\"admin@assetflow.app\",\"password\":\"$SEED_ADMIN_PASSWORD\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
-          curl -sf http://127.0.0.1:8000/api/v1/accounts -H "Authorization: Bearer $TOKEN" | python3 -c '
-          import sys, json
-          d = json.load(sys.stdin); items = d["items"] if isinstance(d, dict) else d
-          names = [a["name"] for a in items]
-          assert any(n.startswith("E2E Petty Cash") for n in names), names
-          print("Server has the account created on the device:", [n for n in names if n.startswith("E2E")])'
+          python3 - <<'PY'
+          import json, os, urllib.request
+          from decimal import Decimal
+          base = "http://127.0.0.1:8000/api/v1"
+          req = urllib.request.Request(base + "/auth/login", data=json.dumps({"email": "admin@assetflow.app", "password": os.environ["SEED_ADMIN_PASSWORD"]}).encode(), headers={"Content-Type": "application/json"})
+          token = json.load(urllib.request.urlopen(req))["access_token"]
+          def get(path):
+              d = json.load(urllib.request.urlopen(urllib.request.Request(base + path, headers={"Authorization": "Bearer " + token})))
+              return d["items"] if isinstance(d, dict) and "items" in d else d
+          rev = [r for r in get("/revenue?per_page=200") if (r.get("description") or "").startswith("E2E revenue")]
+          exp = [r for r in get("/expenses?per_page=200") if (r.get("description") or "").startswith("E2E expense")]
+          assert len(rev) == 1, f"expected exactly one E2E revenue, got {len(rev)}"
+          assert len(exp) == 1, f"expected exactly one E2E expense, got {len(exp)}"
+          assert Decimal(str(rev[0]["amount"])) == Decimal("12345"), rev[0]["amount"]
+          assert Decimal(str(exp[0]["amount"])) == Decimal("2345"), exp[0]["amount"]
+          print("Revenue and expense recorded once each with the right amounts")
+          accts = get("/accounts")
+          main = next(a for a in accts if a["name"] == "Main Cash")
+          before = Decimal(open("/tmp/main_cash_before").read())
+          delta = Decimal(str(main["current_balance"])) - before
+          assert delta == Decimal("10000"), f"Main Cash moved by {delta}, expected +10000"
+          print("Main Cash balance moved by exactly +10,000 (12,345 in, 2,345 out)")
+          assert any(a["name"].startswith("E2E Petty Cash") for a in accts), [a["name"] for a in accts]
+          print("Account created on the device exists")
+          trucks = [v for v in get("/vehicles") if v["name"].startswith("E2E Truck")]
+          assert len(trucks) == 1 and trucks[0].get("plate_number") == "E2E-2", trucks
+          print("Vehicle registered and edited on the device:", trucks[0]["name"], trucks[0]["plate_number"])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

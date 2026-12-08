@@ -9,6 +9,7 @@ import '../../data/api.dart';
 import '../../data/entities.dart';
 import '../../data/providers.dart';
 import '../../ui/kit.dart';
+import '../../ui/select.dart';
 import '../../ui/perm.dart';
 
 const productUnits = ['piece', 'bag', 'ton', 'kg', 'meter', 'cubic_meter', 'liter', 'box'];
@@ -297,10 +298,10 @@ class _ProductFormState extends State<_ProductForm> {
         FieldGap(TextFormField(controller: _name, maxLength: 150, decoration: const InputDecoration(labelText: 'Name', counterText: ''), validator: (v) => Validators.requiredText(v, field: 'Name'))),
         if (p == null) ...[
           FieldGap(TextFormField(controller: _sku, decoration: const InputDecoration(labelText: 'SKU (optional)'))),
-          FieldGap(DropdownButtonFormField<String>(
+          FieldGap(AppSelect<String>(
+            label: 'Unit',
             initialValue: _unit,
-            decoration: const InputDecoration(labelText: 'Unit'),
-            items: [for (final u in productUnits) DropdownMenuItem(value: u, child: Text(Fmt.humanize(u)))],
+            items: [for (final u in productUnits) SelectItem(u, Fmt.humanize(u))],
             onChanged: (v) => setState(() => _unit = v!),
           )),
         ],
@@ -495,31 +496,29 @@ class _OrderFormState extends ConsumerState<OrderForm> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FormErrorBanner(_error),
       FieldGap(TextField(controller: _invoice, maxLength: 60, decoration: const InputDecoration(labelText: 'Invoice number', counterText: ''))),
-      FieldGap(DropdownButtonFormField<String?>(
+      FieldGap(AppSelect<String?>(
+        label: isSale ? 'Customer (optional)' : 'Supplier',
         initialValue: _partyId,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: isSale ? 'Customer (optional)' : 'Supplier'),
         items: [
-          const DropdownMenuItem<String?>(value: null, child: Text('—')),
-          for (final p in parties) DropdownMenuItem<String?>(value: p.id, child: Text(p.name)),
+          SelectItem<String?>(null, isSale ? 'Walk-in customer' : 'No supplier'),
+          for (final p in parties) SelectItem<String?>(p.id, p.name),
         ],
         onChanged: (v) => setState(() => _partyId = v),
       )),
-      FieldGap(DropdownButtonFormField<String>(
+      FieldGap(AppSelect<String>(
+        label: 'Payment',
         initialValue: _status,
-        decoration: const InputDecoration(labelText: 'Payment'),
         items: const [
-          DropdownMenuItem(value: 'paid', child: Text('Paid now')),
-          DropdownMenuItem(value: 'pending', child: Text('On credit (unpaid)')),
+          SelectItem('paid', 'Paid now'),
+          SelectItem('pending', 'On credit (unpaid)'),
         ],
         onChanged: (v) => setState(() => _status = v!),
       )),
       if (_status == 'paid')
-        FieldGap(DropdownButtonFormField<String>(
+        FieldGap(AppSelect<String>(
+          label: isSale ? 'Received into' : 'Paid from',
           initialValue: _accountId,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: isSale ? 'Received into' : 'Paid from'),
-          items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.name))],
+          items: [for (final a in accounts) SelectItem(a.id, a.name, detail: 'Balance ${Fmt.money(a.balance, a.currency)}')],
           onChanged: (v) => setState(() => _accountId = v),
         )),
       DateField(label: isSale ? 'Sale date' : 'Purchase date', value: _date, onChanged: (d) => setState(() => _date = d)),
@@ -533,14 +532,14 @@ class _OrderFormState extends ConsumerState<OrderForm> {
             child: Column(children: [
               Row(children: [
                 Expanded(
-                  child: DropdownButtonFormField<String>(
+                  child: AppSelect<String>(
                     key: ObjectKey(_lines[i]),
+                    label: 'Product ${i + 1}',
+                    dense: true,
                     initialValue: _lines[i].productId,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: 'Product ${i + 1}', isDense: true),
                     items: [
                       for (final p in products)
-                        DropdownMenuItem(value: p.id, child: Text(isSale ? '${p.name} (${Fmt.number(p.quantity)} ${p.unit})' : p.name, overflow: TextOverflow.ellipsis)),
+                        SelectItem(p.id, p.name, detail: isSale ? '${Fmt.number(p.quantity)} ${p.unit} in stock' : (p.sku ?? Fmt.humanize(p.unit)), enabled: !isSale || p.quantity > 0),
                     ],
                     onChanged: (v) => setState(() {
                       _lines[i].productId = v;

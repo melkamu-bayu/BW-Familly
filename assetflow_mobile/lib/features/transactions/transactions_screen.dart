@@ -8,6 +8,7 @@ import '../../data/api.dart';
 import '../../data/entities.dart';
 import '../../data/providers.dart';
 import '../../ui/kit.dart';
+import '../../ui/select.dart';
 import '../../ui/perm.dart';
 import 'transaction_form.dart';
 
@@ -67,7 +68,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               label: _q.unitId == null ? 'All units' : (unitName[_q.unitId] ?? 'Unit'),
               active: _q.unitId != null,
               onTap: () async {
-                final v = await _pick(context, 'Business unit', {for (final u in units) u.id: '${u.name} · ${u.categoryName}'});
+                final v = await _pick(context, 'Business unit', {for (final u in units) u.id: '${u.name} · ${u.categoryName}'}, _q.unitId);
                 if (v != null) _set(v.isEmpty ? _q.copyWith(clearUnit: true) : _q.copyWith(unitId: v));
               },
             ),
@@ -75,7 +76,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               label: _q.category == null ? 'All categories' : Fmt.humanize(_q.category),
               active: _q.category != null,
               onTap: () async {
-                final v = await _pick(context, 'Category', {for (final c in categories) c: Fmt.humanize(c)});
+                final v = await _pick(context, 'Category', {for (final c in categories) c: Fmt.humanize(c)}, _q.category);
                 if (v != null) _set(v.isEmpty ? _q.copyWith(clearCategory: true) : _q.copyWith(category: v));
               },
             ),
@@ -84,7 +85,12 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
               active: _q.dateFrom != null,
               onTap: () async {
                 final now = DateTime.now();
-                final r = await showDateRangePicker(context: context, firstDate: DateTime(2000), lastDate: now);
+                final r = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(2000),
+                  lastDate: now,
+                  initialDateRange: _q.dateFrom == null ? null : DateTimeRange(start: DateTime.parse(_q.dateFrom!), end: DateTime.parse(_q.dateTo ?? _q.dateFrom!)),
+                );
                 if (r != null) _set(_q.copyWith(dateFrom: Fmt.isoDate(r.start), dateTo: Fmt.isoDate(r.end)));
               },
             ),
@@ -126,12 +132,25 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ]),
               ),
               const Gap(8),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                OutlinedButton(onPressed: _q.page > 1 ? () => setState(() => _q = _q.copyWith(page: _q.page - 1)) : null, child: const Text('Previous')),
-                Text('Page ${_q.page}', style: const TextStyle(color: AppTheme.text2)),
-                OutlinedButton(
-                  onPressed: list.length == txnPageSize ? () => setState(() => _q = _q.copyWith(page: _q.page + 1)) : null,
-                  child: const Text('Next'),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _q.page > 1 ? () => setState(() => _q = _q.copyWith(page: _q.page - 1)) : null,
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text('Previous', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text('Page ${_q.page}', style: const TextStyle(color: AppTheme.text2)),
+                ),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: list.length == txnPageSize ? () => setState(() => _q = _q.copyWith(page: _q.page + 1)) : null,
+                    icon: const Icon(Icons.chevron_right),
+                    iconAlignment: IconAlignment.end,
+                    label: const Text('Next', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                 ),
               ]),
             ]);
@@ -141,22 +160,16 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     );
   }
 
-  Future<String?> _pick(BuildContext context, String title, Map<String, String> options) {
-    return showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .7),
-          child: ListView(shrinkWrap: true, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
-            ListTile(title: const Text('All'), onTap: () => Navigator.pop(context, '')),
-            for (final e in options.entries) ListTile(title: Text(e.value), onTap: () => Navigator.pop(context, e.key)),
-          ]),
-        ),
-      ),
+  /// Filter picker: same searchable sheet as the form selects, with an
+  /// "All" choice ('' = no filter) and the current filter ticked.
+  Future<String?> _pick(BuildContext context, String title, Map<String, String> options, String? current) async {
+    final picked = await showSelectSheet<String>(
+      context,
+      title: title,
+      items: [const SelectItem('', 'All'), for (final e in options.entries) SelectItem(e.key, e.value)],
+      selected: current ?? '',
     );
+    return picked?.value;
   }
 
   Future<void> _detail(BuildContext context, Txn t, String? unit, String? account) async {

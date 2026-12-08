@@ -10,6 +10,7 @@ import '../../data/api.dart';
 import '../../data/entities.dart';
 import '../../data/providers.dart';
 import '../../ui/kit.dart';
+import '../../ui/select.dart';
 import '../../ui/perm.dart';
 
 /// Rental houses (admin web: Properties.tsx).
@@ -147,13 +148,13 @@ class _PropertyFormState extends State<_PropertyForm> {
           validator: (v) => (v ?? '').trim().isEmpty ? null : Validators.amount(v),
         )),
         if (p != null)
-          FieldGap(DropdownButtonFormField<String>(
+          FieldGap(AppSelect<String>(
+            label: 'Occupancy',
             initialValue: _status,
-            decoration: const InputDecoration(labelText: 'Occupancy'),
             items: const [
-              DropdownMenuItem(value: 'vacant', child: Text('Vacant')),
-              DropdownMenuItem(value: 'occupied', child: Text('Occupied')),
-              DropdownMenuItem(value: 'maintenance', child: Text('Maintenance')),
+              SelectItem('vacant', 'Vacant'),
+              SelectItem('occupied', 'Occupied'),
+              SelectItem('maintenance', 'Maintenance'),
             ],
             onChanged: (v) => setState(() => _status = v!),
           )),

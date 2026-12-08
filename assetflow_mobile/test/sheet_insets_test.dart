@@ -36,7 +36,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      final screenHeight = 2400 / dpr;
+      const screenHeight = 2400 / dpr;
       final save = tester.getRect(find.widgetWithText(FilledButton, 'Save'));
       expect(save.bottom, lessThanOrEqualTo(screenHeight - navBar),
           reason: 'Save bottom ${save.bottom} overlaps the navigation bar starting at ${screenHeight - navBar}');
