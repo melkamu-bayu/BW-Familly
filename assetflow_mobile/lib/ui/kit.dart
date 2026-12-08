@@ -348,8 +348,13 @@ Future<T?> showFormSheet<T>(BuildContext context, {required String title, requir
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+    builder: (context) {
+      // Android draws edge to edge: keep the form clear of the system
+      // navigation bar (gesture or 3-button) and, when open, the keyboard.
+      final mq = MediaQuery.of(context);
+      final bottom = mq.viewInsets.bottom > mq.viewPadding.bottom ? mq.viewInsets.bottom : mq.viewPadding.bottom;
+      return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -358,7 +363,8 @@ Future<T?> showFormSheet<T>(BuildContext context, {required String title, requir
           child,
         ]),
       ),
-    ),
+    );
+    },
   );
 }
 
