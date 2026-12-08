@@ -237,7 +237,7 @@ def generate_plan(ledger: Ledger, research: list[dict], horizon: str) -> dict:
             "coverage": ov["coverage"], "health": {"score": ov["health"]["score"], "band": ov["health"]["band"], "reason": ov["health"]["reason"]},
             "last_12_months": ov["last_12_months"], "cash": {k: v["value"] for k, v in ov["cash"].items()},
         },
-        "objectives": [i["objective"] for i in chosen[:5]],
+        "objectives": list(dict.fromkeys(i["objective"] for i in chosen))[:5],
         "initiatives": chosen,
         "scenarios": scenarios,
         "scenario_note": "Scenarios scale only the quantified benefits (revenue x0.5/1.0/1.3, costs x1.2/1.0/0.9). "
