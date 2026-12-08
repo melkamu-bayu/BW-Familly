@@ -75,6 +75,9 @@ void main() {
             expect(e2, isNull, reason: '$route (scrolled): $e2');
           }
         }
+        // let the sync-status database query (More tab) finish its timer
+        router.go('/dashboard');
+        await tester.pump(const Duration(seconds: 11));
       });
     }
   }

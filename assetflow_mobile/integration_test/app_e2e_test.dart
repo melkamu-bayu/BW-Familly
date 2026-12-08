@@ -41,6 +41,9 @@ Future<void> idle(WidgetTester tester, [int ms = 1000]) async {
   }
 }
 
+/// The home heading (rendered with a non-breaking space in "Asset Manager").
+final heading = find.byWidgetPredicate((w) => w is Text && (w.data ?? '').replaceAll('\u00A0', ' ') == AppConfig.appName);
+
 Finder tab(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 /// Matches FilledButton and its subclasses (e.g. FilledButton.icon).
@@ -106,7 +109,7 @@ void main() {
 
     // 1. Sign in; branded home page.
     await signIn(tester);
-    expect(find.text(AppConfig.appName), findsOneWidget, reason: 'home heading');
+    expect(heading, findsOneWidget, reason: 'home heading');
     expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Familly logo'), findsOneWidget, reason: 'home logo');
     expect(find.text('Dashboard'), findsNothing, reason: 'old heading removed');
 
@@ -196,6 +199,6 @@ void main() {
     await idle(tester, 600);
     await tester.tap(filled('Sign out'));
     await signIn(tester);
-    expect(find.text(AppConfig.appName), findsOneWidget);
+    expect(heading, findsOneWidget);
   });
 }

@@ -40,6 +40,9 @@ Future<ProviderContainer> _pumpApp(WidgetTester tester, Size logical, {bool sign
     ),
   ));
   await settle(tester);
+  // decode the logo before the first capture (image decoding is real async)
+  await tester.runAsync(() => precacheImage(const AssetImage('assets/bw_logo.png'), tester.element(find.byKey(_shot))));
+  await settle(tester);
   return container;
 }
 

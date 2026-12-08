@@ -185,7 +185,10 @@ class BrandHeader extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
-              AppConfig.appName,
+              // non-breaking space keeps "Asset Manager" together when the
+              // title wraps: "BW Familly / Asset Manager"
+              AppConfig.appName.replaceFirst('Asset Manager', 'Asset\u00A0Manager'),
+              semanticsLabel: AppConfig.appName,
               softWrap: true,
               maxLines: 2,
               style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, color: AppTheme.navy, height: 1.15, letterSpacing: -0.2),

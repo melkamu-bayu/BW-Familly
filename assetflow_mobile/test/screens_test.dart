@@ -1,3 +1,4 @@
+import 'package:assetflow_mobile/core/config.dart';
 import 'package:assetflow_mobile/features/assets/assets_screen.dart';
 import 'package:assetflow_mobile/features/audit/audit_screen.dart';
 import 'package:assetflow_mobile/features/dashboard/dashboard_screen.dart';
@@ -41,6 +42,30 @@ void main() {
     expect(find.text('ETB 1,234,567.50'), findsOneWidget);
     expect(find.text('ETB 250,000.00'), findsOneWidget);
     expect(find.text('Fuel spend is up 18% this month'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('home header shows the logo, full product name and unread badge', (tester) async {
+    api
+      ..on('GET /dashboard/summary', {'this_month': _period(1, 1), 'cash_and_bank_balance': 0})
+      ..on('GET /notifications', [
+        {'id': 'n1', 'type': 'low_stock', 'title': 'Low stock', 'is_read': false, 'created_at': '2026-12-07T09:00:00Z'},
+        {'id': 'n2', 'type': 'rent_overdue', 'title': 'Rent overdue', 'is_read': false, 'created_at': '2026-12-07T09:00:00Z'},
+      ]);
+    await pumpScreen(tester, const DashboardScreen(), api, user: testUser(fullName: 'BW Family'));
+
+    final heading = find.byWidgetPredicate((w) => w is Text && (w.data ?? '').replaceAll('\u00A0', ' ') == 'BW Familly Asset Manager');
+    expect(heading, findsOneWidget);
+    expect(AppConfig.appName, 'BW Familly Asset Manager');
+    expect(find.text('Dashboard'), findsNothing);
+    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Familly logo'), findsOneWidget);
+    expect(find.text('Welcome back, BW.'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget, reason: 'unread badge');
+    expect(find.byType(AppBar), findsNothing, reason: 'branded header replaces the app bar');
+    // logo, heading and bell share one row; heading sits right of the logo
+    final logo = tester.getRect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Familly logo'));
+    final title = tester.getRect(heading);
+    expect(title.left, greaterThan(logo.right));
     expect(tester.takeException(), isNull);
   });
 
