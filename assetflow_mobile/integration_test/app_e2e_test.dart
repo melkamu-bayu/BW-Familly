@@ -250,6 +250,21 @@ void main() {
     await tester.pageBack();
     await waitFor(tester, find.text('Cash & bank accounts'));
 
+    // 8b. BW AI Business Intelligence against the real API (transactions recorded above).
+    await tapAndWait(tester, find.text('BW AI Business Intelligence'), find.byKey(const Key('bi-summary')));
+    await waitFor(tester, find.byKey(const Key('bi-coverage')));
+    final advisorChip = find.widgetWithText(ChoiceChip, 'Advisor');
+    await tester.ensureVisible(advisorChip);
+    await idle(tester, 300);
+    await tapAndWait(tester, advisorChip, find.byKey(const Key('bi-ask')));
+    await type(tester, find.byKey(const Key('bi-ask')), 'How is the business performing?');
+    await tester.tap(find.byKey(const Key('bi-send')));
+    await waitFor(tester, find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('bi-answer:')));
+    await settleKeyboard(tester);
+    await idle(tester);
+    await tester.pageBack();
+    await waitFor(tester, find.text('Cash & bank accounts'));
+
     // 9. Sign out, then sign back in.
     await idle(tester);
     await tester.scrollUntilVisible(

@@ -149,10 +149,31 @@ def _holt_winters(y: list[float], h: int, m: int = 12) -> Fit:
     return Fit("holt_winters_additive", "Holt-Winters additive seasonal smoothing", {"alpha": a, "beta": b, "gamma": g, "season": m}, fitted, out)
 
 
+def _linear_trend(y: list[float], h: int) -> Fit:
+    """Ordinary least-squares straight line through time (regression on t)."""
+    n = len(y)
+    t_mean = (n - 1) / 2
+    y_mean = mean(y)
+    sxx = sum((t - t_mean) ** 2 for t in range(n))
+    slope = sum((t - t_mean) * (v - y_mean) for t, v in enumerate(y)) / sxx if sxx else 0.0
+    intercept = y_mean - slope * t_mean
+    # one-step-ahead in-sample predictions: refit on data up to t-1 (expanding window, from t=3)
+    fitted = [math.nan] * min(3, n)
+    for t in range(3, n):
+        sub = y[:t]
+        tm = (t - 1) / 2
+        ym = mean(sub)
+        sx = sum((i - tm) ** 2 for i in range(t))
+        b = sum((i - tm) * (v - ym) for i, v in enumerate(sub)) / sx if sx else 0.0
+        fitted.append(ym - b * tm + b * t)
+    out = [intercept + slope * (n + i) for i in range(h)]
+    return Fit("linear_trend", "Linear trend regression (least squares)", {"slope_per_month": round(slope, 2), "intercept": round(intercept, 2)}, fitted, out)
+
+
 def eligible_methods(n: int):
     if n < MIN_MONTHS:
         return []
-    methods = [_moving_average, _ses, _holt_damped]
+    methods = [_moving_average, _ses, _holt_damped, _linear_trend]
     if n >= 12:
         methods.append(_seasonal_naive)
     if n >= 24:
@@ -215,7 +236,7 @@ def forecast_series(history: dict[str, float], horizon: int, *, non_negative: bo
     # --- model selection on a holdout ------------------------------------
     k = max(2, min(6, n // 4))
     train, test = y[:-k], y[-k:]
-    min_train = {_moving_average: 3, _ses: 2, _holt_damped: 3, _seasonal_naive: 12, _holt_winters: 24}
+    min_train = {_moving_average: 3, _ses: 2, _holt_damped: 3, _linear_trend: 4, _seasonal_naive: 12, _holt_winters: 24}
     candidates = eligible_methods(n)
     comparison, scored = [], []
     for method in candidates:

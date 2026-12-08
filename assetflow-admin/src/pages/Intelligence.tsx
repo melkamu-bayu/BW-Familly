@@ -5,6 +5,7 @@
  * only displays it, with the formula, period and coverage next to it.
  */
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -159,6 +160,14 @@ function Overview() {
               </Card>
             </div>
 
+            <Card title="Revenue streams" sub="Last 12 complete months, by business line and revenue type">
+              {d.revenue_streams.length ? (
+                <table className="table"><thead><tr><th>Business line</th><th>Revenue type</th><th className="num">Revenue</th><th className="num">Share</th></tr></thead>
+                  <tbody>{d.revenue_streams.map((r: any) => <tr key={r.business_code + r.category}><td>{humanize(r.business_code)}</td><td>{humanize(r.category)}</td>
+                    <td className="num">{money(r.revenue)}</td><td className="num">{pct(r.share_pct)}</td></tr>)}</tbody></table>
+              ) : <Empty title="No revenue recorded in the last 12 months" />}
+            </Card>
+
             <Card title="Targets vs actual" sub="Set targets in the Growth planner tab">
               {d.targets.length ? (
                 <table className="table"><thead><tr><th>Period</th><th>Metric</th><th>Business</th><th className="num">Target</th><th className="num">Actual</th><th className="num">Achieved</th></tr></thead>
@@ -177,20 +186,38 @@ function Overview() {
 /* ---------------- Forecasts ---------------- */
 
 function ForecastChart({ f }: { f: any }) {
-  const data = useMemo(() => [
-    ...f.history.map((h: any) => ({ period: h.period, actual: h.actual })),
-    ...f.forecast.map((p: any) => ({ period: p.period, forecast: p.value, band95: [p.lo95, p.hi95], band80: [p.lo80, p.hi80] })),
-  ], [f]);
+  const fmt = (v: number) => (f.unit === '%' ? `${Math.round(v * 10) / 10}%` : money(v));
+  const data = useMemo(() => {
+    const hist = f.history.map((h: any) => ({ period: h.period, actual: h.actual }));
+    // Bridge: the forecast line and ranges start at the last actual point.
+    if (hist.length) { const last = hist[hist.length - 1]; Object.assign(last, { forecast: last.actual, lo95: last.actual, w95: 0, lo80: last.actual, w80: 0 }); }
+    const fc = f.forecast.map((p: any) => ({ period: p.period, forecast: p.value, lo95: p.lo95, w95: p.hi95 - p.lo95, lo80: p.lo80, w80: p.hi80 - p.lo80, hi95: p.hi95, hi80: p.hi80 }));
+    return [...hist, ...fc];
+  }, [f]);
   return (
     <div className="chart"><ResponsiveContainer>
       <ComposedChart data={data} margin={{ left: 4, right: 12, top: 8 }}>
         <CartesianGrid stroke="#eef1f6" vertical={false} /><XAxis dataKey="period" tick={{ fontSize: 11 }} />
         <YAxis tickFormatter={compact} tick={{ fontSize: 11 }} width={52} />
-        <Tooltip formatter={(v: any) => Array.isArray(v) ? `${money(v[0])} – ${money(v[1])}` : money(v)} /><Legend />
-        <Area dataKey="band95" name="95% range" fill="#0b6bdc" fillOpacity={0.08} stroke="none" />
-        <Area dataKey="band80" name="80% range" fill="#0b6bdc" fillOpacity={0.16} stroke="none" />
-        <Line dataKey="actual" name="Actual" stroke="#1f2937" strokeWidth={2} dot={false} />
-        <Line dataKey="forecast" name="Forecast" stroke="#0b6bdc" strokeWidth={2} strokeDasharray="5 4" dot={false} />
+        <Tooltip content={({ active, payload, label }: any) => {
+          if (!active || !payload?.length) return null;
+          const p = payload[0].payload;
+          return (
+            <div className="card" style={{ padding: 8, fontSize: 12 }}>
+              <strong>{label}</strong>
+              {p.actual != null && <div>Actual: {fmt(p.actual)}</div>}
+              {p.hi80 != null && <><div>Forecast: {fmt(p.forecast)}</div><div>80% range: {fmt(p.lo80)} – {fmt(p.hi80)}</div><div>95% range: {fmt(p.lo95)} – {fmt(p.hi95)}</div></>}
+            </div>
+          );
+        }} />
+        <Legend />
+        {/* Stacked bands: an invisible base at the lower bound plus the band width. */}
+        <Area dataKey="lo95" stackId="b95" stroke="none" fill="none" legendType="none" isAnimationActive={false} />
+        <Area dataKey="w95" stackId="b95" name="95% range" stroke="none" fill="#0b6bdc" fillOpacity={0.1} isAnimationActive={false} />
+        <Area dataKey="lo80" stackId="b80" stroke="none" fill="none" legendType="none" isAnimationActive={false} />
+        <Area dataKey="w80" stackId="b80" name="80% range" stroke="none" fill="#0b6bdc" fillOpacity={0.2} isAnimationActive={false} />
+        <Line dataKey="actual" name="Actual" stroke="#1f2937" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line dataKey="forecast" name="Forecast" stroke="#0b6bdc" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
       </ComposedChart></ResponsiveContainer></div>
   );
 }
@@ -222,7 +249,7 @@ function Forecasts() {
                     {f.interval_note && <p className="muted" style={{ fontSize: 12 }}>{f.interval_note}</p>}
                     {f.limitations?.length > 0 && <div className="alert warn"><List items={f.limitations} /></div>}
                   </>
-                ) : <Empty title="No forecast produced">{f.reason}</Empty>}
+                ) : <Empty title={f.status === 'not_supported' ? 'Not available yet' : 'Insufficient data'}>{f.reason}</Empty>}
               </Card>
             ))}
             <Card title="Assumptions, factors and limitations">
@@ -376,6 +403,7 @@ function AdvisorAnswer({ r }: { r: any }) {
         <ul style={{ fontSize: 13 }}>{r.facts.map((f: any, i: number) => <li key={i}>{f.label}: {f.unit === 'ETB' ? money(f.value) : `${f.value}${f.unit === '%' ? '%' : ` ${f.unit ?? ''}`}`} <span className="muted">({f.source})</span></li>)}</ul></details>}
       {r.actions?.length > 0 && <div><strong>Suggested actions</strong><List items={r.actions} /></div>}
       {r.uncertainty && <div className="muted" style={{ fontSize: 13 }}><strong>Uncertainty:</strong> {r.uncertainty}</div>}
+      {r.links?.length > 0 && <div style={{ fontSize: 12 }}>Supporting records: {r.links.map((l: any) => <Link key={l.path} to={l.path} style={{ marginRight: 10 }}>{l.label}</Link>)}</div>}
       {r.sources?.length > 0 && <div className="muted" style={{ fontSize: 12 }}>Sources: {r.sources.map((s: any) => <a key={s.slug} href={s.url} target="_blank" rel="noreferrer noopener" style={{ marginRight: 8 }}>{s.publisher} ({s.published_on ?? 'n.d.'})</a>)}</div>}
       <div className="muted" style={{ fontSize: 11 }}>Worded by {r.phrased_by === 'engine' ? 'the calculation engine' : r.phrased_by}{r.ai_note ? ` · ${r.ai_note}` : ''}</div>
     </div>

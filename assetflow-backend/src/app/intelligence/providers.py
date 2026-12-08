@@ -60,8 +60,9 @@ def month_spend(db: Session) -> float:
     return round(float(total or 0), 4)
 
 
-def _cost(inp: int, out: int) -> float:
-    return inp / 1e6 * settings.AI_PRICE_INPUT_PER_MTOK_USD + out / 1e6 * settings.AI_PRICE_OUTPUT_PER_MTOK_USD
+def _cost(inp: int, out: int, searches: int = 0) -> float:
+    return (inp / 1e6 * settings.AI_PRICE_INPUT_PER_MTOK_USD + out / 1e6 * settings.AI_PRICE_OUTPUT_PER_MTOK_USD
+            + searches * settings.AI_WEB_SEARCH_PRICE_USD)
 
 
 def _post(url: str, headers: dict, body: dict) -> dict:
@@ -98,6 +99,7 @@ def complete(db: Session, system: str, prompt: str, *, purpose: str, user_id=Non
             text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
             usage = data.get("usage", {})
             inp, out = int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
+            searches = int((usage.get("server_tool_use") or {}).get("web_search_requests", 0))
         else:
             base = (settings.AI_BASE_URL or "https://api.openai.com/v1").rstrip("/")
             data = _post(base + "/chat/completions", {"Authorization": f"Bearer {settings.AI_API_KEY}"},
@@ -105,6 +107,7 @@ def complete(db: Session, system: str, prompt: str, *, purpose: str, user_id=Non
             text = data["choices"][0]["message"]["content"] or ""
             usage = data.get("usage", {})
             inp, out = int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0))
+            searches = 0
     except ProviderUnavailable:
         db.add(AIUsage(provider=settings.AI_PROVIDER, model=model, purpose=purpose, outcome="error", user_id=user_id))
         db.commit()
@@ -114,7 +117,7 @@ def complete(db: Session, system: str, prompt: str, *, purpose: str, user_id=Non
         db.commit()
         raise ProviderUnavailable("Unexpected AI provider response") from None
     db.add(AIUsage(provider=settings.AI_PROVIDER, model=model, purpose=purpose, input_tokens=inp, output_tokens=out,
-                   estimated_cost_usd=_cost(inp, out), outcome="ok", user_id=user_id))
+                   estimated_cost_usd=_cost(inp, out, searches), outcome="ok", user_id=user_id))
     db.commit()
     return Completion(text.strip(), inp, out, settings.AI_PROVIDER, model)
 

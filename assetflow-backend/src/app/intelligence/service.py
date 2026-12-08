@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.intelligence import ENGINE_VERSION
 from app.intelligence import alerts as alert_engine
 from app.intelligence.forecasting import combine_difference, forecast_series
-from app.intelligence.ledger import Ledger, load_ledger
+from app.intelligence.ledger import DIRECT_COST_CATEGORIES, Ledger, load_ledger, month_key
 from app.intelligence.metrics import overview
 from app.intelligence.planner import generate_plan
 from app.models.intelligence import BusinessTarget, MarketResearchItem
@@ -57,6 +57,8 @@ def targets_vs_actuals(db: Session, ledger: Ledger) -> list[dict]:
 FORECAST_METRICS = {
     "revenue": {"label": "Revenue", "kind": "revenue"},
     "expenses": {"label": "Expenses", "kind": "expense"},
+    "direct_costs": {"label": "Direct costs", "kind": "expense", "categories": frozenset(DIRECT_COST_CATEGORIES)},
+    "operating_costs": {"label": "Operating costs (all expenses except direct costs)", "kind": "expense", "exclude": frozenset(DIRECT_COST_CATEGORIES)},
     "maintenance": {"label": "Maintenance & spare parts", "kind": "expense", "categories": frozenset({"maintenance", "spare_parts"})},
     "fuel": {"label": "Fuel", "kind": "expense", "categories": frozenset({"fuel"})},
     "inventory_purchases": {"label": "Inventory purchases (shop demand proxy)", "kind": "expense", "categories": frozenset({"inventory_purchase"})},
@@ -67,11 +69,22 @@ def forecasts(ledger: Ledger, horizon: int, business_code: str | None = None) ->
     filters = {"business_code": business_code} if business_code and business_code != "ALL" else {}
     out = {}
     for key, spec in FORECAST_METRICS.items():
-        series = ledger.monthly(spec["kind"], categories=spec.get("categories"), **filters)
+        series = ledger.monthly(spec["kind"], categories=spec.get("categories"), exclude_categories=spec.get("exclude"), **filters)
         res = forecast_series(series, horizon)
         res["label"] = spec["label"]
         out[key] = res
-    out["net_profit"] = {**combine_difference(out["revenue"], out["expenses"]), "label": "Net profit (= cash flow, cash basis)"}
+    out["gross_profit"] = {**combine_difference(out["revenue"], out["direct_costs"]), "label": "Gross profit (revenue - direct costs)"}
+    out["net_profit"] = {**combine_difference(out["revenue"], out["expenses"]), "label": "Net profit = net cash flow (cash-basis ledger)"}
+    out["utilization"] = {**forecast_series(utilization_series(ledger, business_code), horizon), "label": "Asset utilization % (vehicles & machines earning revenue)",
+                          "unit": "%"}
+    if out["utilization"]["status"] == "ok":
+        out["utilization"]["limitations"].append("Denominator is today's count of active vehicles/machines; assets added or sold earlier are not reflected.")
+        for f in out["utilization"]["forecast"]:
+            for k in ("value", "lo80", "hi80", "lo95", "hi95"):
+                f[k] = max(0.0, min(100.0, f[k]))
+    out["working_capital"] = {"status": "not_supported", "label": "Working capital", "forecast": [], "history": [], "horizon_provided": 0, "limitations": [],
+                              "reason": "The system stores current balances (cash, receivables, payables, stock) but not their month-end history, "
+                                        "so a working-capital trend cannot be forecast yet. Current working capital is shown on the overview."}
     return {
         "as_of": ledger.as_of.isoformat(), "scope": business_code or "ALL", "horizon_requested": horizon,
         "coverage": ledger.coverage(), "metrics": out,
@@ -89,6 +102,22 @@ def forecasts(ledger: Ledger, horizon: int, business_code: str | None = None) ->
         "methodology": "See docs/AI_BUSINESS_INTELLIGENCE.md: eligibility by months of history, holdout model selection, sqrt-horizon error ranges.",
         "engine_version": ENGINE_VERSION,
     }
+
+
+def utilization_series(ledger: Ledger, business_code: str | None = None) -> dict[str, float]:
+    """Monthly % of active vehicles/machines that recorded any revenue."""
+    assets = {u["id"] for u in ledger.units if u.get("unit_type") in ("vehicle", "machine") and u.get("status") == "active"
+              and not u.get("deleted") and (not business_code or business_code == "ALL" or u.get("business_code") == business_code)}
+    months = ledger.monthly("revenue")
+    if not assets or not months:
+        return {}
+    earning: dict[str, set] = {m: set() for m in months}
+    for r in ledger.rows:
+        if r.kind == "revenue" and r.unit_id in assets:
+            m = month_key(r.txn_date)
+            if m in earning:
+                earning[m].add(r.unit_id)
+    return {m: round(100 * len(earning[m]) / len(assets), 1) for m in months}
 
 
 def executive_summary(ledger: Ledger, research: list[dict]) -> dict:
@@ -143,6 +172,28 @@ def executive_summary(ledger: Ledger, research: list[dict]) -> dict:
     }
 
 
+def revenue_streams(ledger: Ledger) -> list[dict]:
+    """Revenue by (business line, revenue category) over the last 12 complete
+    months, with share of total. Product/service level profitability."""
+    from app.intelligence.metrics import _month_bounds, last_complete_month
+    from app.intelligence.ledger import shift_month
+
+    end_m = last_complete_month(ledger.as_of)
+    start, _ = _month_bounds(shift_month(end_m, -11))
+    _, end = _month_bounds(end_m)
+    sums: dict[tuple, float] = {}
+    names: dict[str, str] = {}
+    for r in ledger.rows:
+        if r.kind == "revenue" and start <= r.txn_date <= end:
+            k = (r.business_code, r.category)
+            sums[k] = sums.get(k, 0.0) + r.amount
+            names[r.business_code] = r.business_name
+    total = sum(sums.values())
+    rows = [{"business_code": b, "business_name": names[b], "category": c, "revenue": round(v, 2),
+             "share_pct": round(100 * v / total, 1) if total else None} for (b, c), v in sums.items()]
+    return sorted(rows, key=lambda x: x["revenue"], reverse=True)
+
+
 def dashboard(db: Session) -> dict:
     ledger = load_ledger(db)
     research = research_items(db)
@@ -154,5 +205,6 @@ def dashboard(db: Session) -> dict:
         "alert_counts": {s: sum(1 for a in al if a["severity"] == s) for s in ("critical", "high", "medium", "low")},
         "summary": executive_summary(ledger, research),
         "targets": targets_vs_actuals(db, ledger),
+        "revenue_streams": revenue_streams(ledger),
         "engine_version": ENGINE_VERSION,
     }

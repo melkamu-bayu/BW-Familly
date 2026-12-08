@@ -209,3 +209,51 @@ def test_research_seed_has_required_citation_fields():
         assert it["url"].startswith("https://")
         assert it["slug"] not in slugs
         slugs.add(it["slug"])
+
+
+# ---------------- additions: regression, extra forecast series, streams ----------------
+
+def test_linear_trend_regression_recovers_slope():
+    vals = {p: 500 + 25 * i for i, p in enumerate(month_range("2025-06", "2026-11"))}
+    fit = forecasting._linear_trend(list(vals.values()), 3)
+    assert fit.params["slope_per_month"] == pytest.approx(25)
+    assert fit.forecast[0] == pytest.approx(500 + 25 * 18)
+
+
+def test_all_forecast_series_present_and_honest():
+    from app.intelligence import service
+    res = service.forecasts(synthetic_ledger(), 12)["metrics"]
+    for key in ("revenue", "expenses", "direct_costs", "operating_costs", "gross_profit", "net_profit", "maintenance", "fuel", "utilization", "working_capital"):
+        assert key in res, key
+    assert res["working_capital"]["status"] == "not_supported" and res["working_capital"]["reason"]
+    assert res["gross_profit"]["status"] == "ok"
+    gp, np_ = res["gross_profit"]["forecast"][0]["value"], res["net_profit"]["forecast"][0]["value"]
+    assert gp >= np_  # direct costs are a subset of all expenses
+    assert all(0 <= f["value"] <= 100 for f in res["utilization"]["forecast"])
+    empty = service.forecasts(Ledger(rows=[], as_of=AS_OF), 12)["metrics"]
+    assert all(m["status"] in ("insufficient_data", "not_supported") for m in empty.values())
+
+
+def test_revenue_streams_shares_sum_to_100():
+    from app.intelligence import service
+    rows = service.revenue_streams(synthetic_ledger())
+    assert {r["category"] for r in rows} == {"trip_income", "monthly_rent"}
+    assert sum(r["share_pct"] for r in rows) == pytest.approx(100, abs=0.2)
+    assert service.revenue_streams(Ledger(rows=[], as_of=AS_OF)) == []
+
+
+@pytest.mark.parametrize("q,var", [
+    ("What would happen if operating expenses increased by 15%?", "operating"),
+    ("What would happen if sales declined by 10%?", "revenue"),
+])
+def test_whatif_examples_from_brief(q, var):
+    res = answer(q, synthetic_ledger(), ITEMS)
+    assert res["intent"] == "whatif" and res["variable"] == var
+    t = res["simulation"]["totals"]
+    assert t["net_profit"] < t["baseline_net_profit"]  # both scenarios reduce profit
+    assert res["links"]
+
+
+def test_revenue_target_question():
+    res = answer("How can we increase revenue by 20%?", synthetic_ledger(), ITEMS)
+    assert res["intent"] == "revenue_target" and res["facts"]
