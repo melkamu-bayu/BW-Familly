@@ -151,7 +151,9 @@ class KpiTile extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: toneColor(tone))),
+              // single line: shrinks to fit instead of wrapping (and keeps
+              // equal-height rows from reserving space for wrapped lines)
+              child: Text(value, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: toneColor(tone))),
             ),
             if (sub != null) ...[
               const Gap(3),

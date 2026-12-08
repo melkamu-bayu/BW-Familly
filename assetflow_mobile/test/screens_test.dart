@@ -90,8 +90,7 @@ void main() {
 
   testWidgets('a waking server (Cloudflare 520) is retried and the page loads', (tester) async {
     var calls = 0;
-    api
-      ..onFn('GET /dashboard/summary', (_) {
+    api.onFn('GET /dashboard/summary', (_) {
         calls++;
         if (calls <= 2) {
           return fakeStatus(520, {'error': 'The origin web server returned an invalid or incomplete response to Cloudflare.'});

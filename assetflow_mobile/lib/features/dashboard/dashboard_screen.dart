@@ -191,14 +191,14 @@ class BrandHeader extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           // Always one line: scales down slightly on narrow phones rather
           // than wrapping or being cut off.
-          FittedBox(
+          const FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               AppConfig.appName,
               maxLines: 1,
               softWrap: false,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.navy, height: 1.2, letterSpacing: -0.2),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.navy, height: 1.2, letterSpacing: -0.2),
             ),
           ),
           if (greeting != null) ...[
