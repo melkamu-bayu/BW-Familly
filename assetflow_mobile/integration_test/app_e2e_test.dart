@@ -76,6 +76,7 @@ Future<void> type(WidgetTester tester, Finder target, String text) async {
 /// Taps a form's Save button once the keyboard is closed and it is visible.
 Future<void> tapSave(WidgetTester tester) async {
   await settleKeyboard(tester);
+  await waitSnackGone(tester);
   await tester.ensureVisible(saveButton);
   await idle(tester, 500);
   await tester.tap(saveButton);
@@ -90,7 +91,17 @@ Finder filled(String text) => find.ancestor(of: find.text(text), matching: find.
 Finder button(String text) => find.ancestor(of: find.text(text), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
 final saveButton = filled('Save');
 
+/// Confirmation snackbars float over the bottom of the page for a few
+/// seconds; wait for them so a tap is not aimed at one.
+Future<void> waitSnackGone(WidgetTester tester) async {
+  final end = DateTime.now().add(const Duration(seconds: 10));
+  while (DateTime.now().isBefore(end) && find.byType(SnackBar).evaluate().isNotEmpty) {
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+}
+
 Future<void> tapAndWait(WidgetTester tester, Finder target, Finder expected) async {
+  await waitSnackGone(tester);
   await idle(tester, 600);
   await tester.ensureVisible(target.first);
   await idle(tester, 300);
