@@ -200,6 +200,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           working-directory: assetflow_mobile
           script: flutter test integration_test --reporter expanded --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1 --dart-define=E2E_EMAIL=admin@assetflow.app --dart-define=E2E_PASSWORD=$SEED_ADMIN_PASSWORD
+      - name: API log (on failure)
+        if: failure()
+        run: tail -n 80 /tmp/api.log
       - name: Verify on the server what the app wrote
         run: |
           python3 - <<'PY'

@@ -15,13 +15,21 @@ import 'package:integration_test/integration_test.dart';
 const _email = String.fromEnvironment('E2E_EMAIL', defaultValue: 'admin@assetflow.app');
 const _password = String.fromEnvironment('E2E_PASSWORD');
 
+/// Visible texts, for failure messages.
+String screenTexts() => find
+    .byType(Text)
+    .evaluate()
+    .map((e) => (e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText() ?? '')
+    .where((t) => t.trim().isNotEmpty)
+    .join(' | ');
+
 Future<void> waitFor(WidgetTester tester, Finder finder, {Duration timeout = const Duration(seconds: 45)}) async {
   final end = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(end)) {
     await tester.pump(const Duration(milliseconds: 250));
     if (finder.evaluate().isNotEmpty) return;
   }
-  throw TestFailure('Timed out waiting for $finder');
+  throw TestFailure('Timed out waiting for $finder\nOn screen: ${screenTexts()}');
 }
 
 Future<void> waitGone(WidgetTester tester, Finder finder, {Duration timeout = const Duration(seconds: 45)}) async {
@@ -30,7 +38,7 @@ Future<void> waitGone(WidgetTester tester, Finder finder, {Duration timeout = co
     await tester.pump(const Duration(milliseconds: 250));
     if (finder.evaluate().isEmpty) return;
   }
-  throw TestFailure('Still showing $finder');
+  throw TestFailure('Still showing $finder\nOn screen: ${screenTexts()}');
 }
 
 /// Pumps frames so route/sheet/menu transitions finish before the next tap
