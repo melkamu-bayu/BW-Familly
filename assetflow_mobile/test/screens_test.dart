@@ -41,6 +41,7 @@ void main() {
 
     expect(find.text('ETB 1,234,567.50'), findsOneWidget);
     expect(find.text('ETB 250,000.00'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Fuel spend is up 18% this month'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Fuel spend is up 18% this month'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

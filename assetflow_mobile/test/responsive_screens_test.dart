@@ -75,8 +75,9 @@ void main() {
             expect(e2, isNull, reason: '$route (scrolled): $e2');
           }
         }
-        // let the sync-status database query (More tab) finish its timer
-        router.go('/dashboard');
+        // unmount, then let the sync-status database query (More tab) and
+        // any in-flight requests finish their timers
+        await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(seconds: 11));
       });
     }
