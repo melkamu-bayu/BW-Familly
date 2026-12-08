@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -23,8 +25,10 @@ const double kMenuGap = 4;
 /// Replaces Flutter's DropdownButtonFormField, whose menu opens *over* the
 /// field (aligned to the selected item), can grow to nearly the full screen
 /// height and lets long labels overflow. Here:
-/// - short lists open just below the field, exactly as wide as it,
-///   flipping above only when there is not enough room below;
+/// - short lists open just below the field, exactly as wide as it, and
+///   never taller than the space below it; when fewer than three options
+///   would fit below (near the screen bottom, landscape, very large text)
+///   the searchable sheet is used instead, so a menu never covers its field;
 /// - long lists open as a bottom sheet with search, capped in height and
 ///   kept clear of the keyboard and the system navigation bar;
 /// - labels never overflow (two lines in the menu, one line in the field);
@@ -35,7 +39,7 @@ class AppSelect<T> extends FormField<T> {
     super.key,
     required String label,
     required List<SelectItem<T>> items,
-    T? initialValue,
+    super.initialValue,
     ValueChanged<T?>? onChanged,
     super.validator,
     String? helperText,
@@ -45,7 +49,6 @@ class AppSelect<T> extends FormField<T> {
     bool? searchable,
     bool dense = false,
   }) : super(
-          initialValue: initialValue,
           enabled: enabled && !loading,
           builder: (state) => _AppSelectBody<T>(
             state: state,
@@ -90,6 +93,7 @@ class _AppSelectBody<T> extends StatefulWidget {
 class _AppSelectBodyState<T> extends State<_AppSelectBody<T>> {
   final _menu = MenuController();
   bool _open = false;
+  double _menuMaxHeight = 420;
 
   SelectItem<T>? get _selected {
     for (final i in widget.items) {
@@ -108,14 +112,44 @@ class _AppSelectBodyState<T> extends State<_AppSelectBody<T>> {
     // Close the keyboard first so the menu is placed against the real
     // available space rather than the space above the keyboard.
     FocusManager.instance.primaryFocus?.unfocus();
-    if (widget.searchable) {
+    if (_menu.isOpen) {
+      _menu.close();
+      return;
+    }
+    final below = widget.searchable ? null : _spaceBelow();
+    if (below == null) {
       setState(() => _open = true);
       final picked = await showSelectSheet<T>(context, title: widget.label, items: widget.items, selected: widget.state.value);
       if (mounted) setState(() => _open = false);
       if (picked != null) _choose(picked.value);
     } else {
-      _menu.isOpen ? _menu.close() : _menu.open();
+      setState(() => _menuMaxHeight = below);
+      _menu.open();
     }
+  }
+
+  /// Height available for an anchored menu under the field, or null when
+  /// fewer than three options (or the whole list, if shorter) would fit.
+  double? _spaceBelow() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    final mq = MediaQuery.of(context);
+    final fieldBottom = box.localToGlobal(Offset(0, box.size.height)).dy;
+    final screenBottom = mq.size.height - math.max(mq.viewPadding.bottom, mq.viewInsets.bottom) - 8;
+    final space = screenBottom - fieldBottom - kMenuGap;
+    final scaler = MediaQuery.textScalerOf(context);
+    final line = scaler.scale(15) * 1.4;
+    final detailLine = scaler.scale(12.5) * 1.4;
+    final charsPerLine = (box.size.width - 60) / (scaler.scale(15) * 0.55);
+    double rowHeight(SelectItem<T> i) {
+      final lines = i.label.length > charsPerLine ? 2 : 1;
+      return math.max(48, 16 + line * lines + (i.detail == null ? 0 : detailLine));
+    }
+    final rows = widget.items.map(rowHeight).toList();
+    final all = rows.fold<double>(12, (a, b) => a + b);
+    final firstThree = rows.take(3).fold<double>(12, (a, b) => a + b);
+    if (space < math.min(all, firstThree)) return null;
+    return math.min(space, _menuMaxHeightCap(context));
   }
 
   @override
@@ -161,7 +195,7 @@ class _AppSelectBodyState<T> extends State<_AppSelectBody<T>> {
 
     return LayoutBuilder(builder: (context, box) {
       final width = box.maxWidth;
-      final maxHeight = _menuMaxHeight(context);
+      final maxHeight = _menuMaxHeight;
       return MenuAnchor(
         controller: _menu,
         alignmentOffset: const Offset(0, kMenuGap),
@@ -194,7 +228,7 @@ class _AppSelectBodyState<T> extends State<_AppSelectBody<T>> {
 
 /// Menus never take more than about half of the visible screen, so the
 /// field and its context stay visible on short and landscape screens.
-double _menuMaxHeight(BuildContext context) {
+double _menuMaxHeightCap(BuildContext context) {
   final mq = MediaQuery.of(context);
   final visible = mq.size.height - mq.viewPadding.vertical - mq.viewInsets.bottom;
   return (visible * 0.5).clamp(160.0, 420.0);

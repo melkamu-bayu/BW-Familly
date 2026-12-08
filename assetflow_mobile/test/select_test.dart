@@ -7,8 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 class _Screen {
   final String name;
   final Size logical;
-  final double dpr, navBar, statusBar;
-  const _Screen(this.name, this.logical, this.dpr, {this.navBar = 48, this.statusBar = 24});
+  final double dpr, navBar;
+  static const statusBar = 24.0;
+  const _Screen(this.name, this.logical, this.dpr, {this.navBar = 48});
 }
 
 const _screens = [
@@ -30,8 +31,8 @@ final _shortItems = [
 Future<void> _setScreen(WidgetTester tester, _Screen s) async {
   tester.view.physicalSize = s.logical * s.dpr;
   tester.view.devicePixelRatio = s.dpr;
-  tester.view.padding = FakeViewPadding(top: s.statusBar * s.dpr, bottom: s.navBar * s.dpr);
-  tester.view.viewPadding = FakeViewPadding(top: s.statusBar * s.dpr, bottom: s.navBar * s.dpr);
+  tester.view.padding = FakeViewPadding(top: _Screen.statusBar * s.dpr, bottom: s.navBar * s.dpr);
+  tester.view.viewPadding = FakeViewPadding(top: _Screen.statusBar * s.dpr, bottom: s.navBar * s.dpr);
   addTearDown(tester.view.reset);
 }
 
@@ -63,14 +64,10 @@ Widget _page(double textScale, {List<SelectItem<String>>? items, ValueChanged<St
   );
 }
 
-Rect _menuRect(WidgetTester tester) {
-  final f = find.byType(MenuItemButton);
-  var r = tester.getRect(f.first);
-  for (var i = 1; i < f.evaluate().length; i++) {
-    r = r.expandToInclude(tester.getRect(f.at(i)));
-  }
-  return r;
-}
+/// The menu's visible panel (its scroll viewport), not the items, which
+/// can extend beyond it when the menu scrolls.
+Rect _menuRect(WidgetTester tester) =>
+    tester.getRect(find.ancestor(of: find.byType(MenuItemButton).first, matching: find.byType(SingleChildScrollView)).first);
 
 void _expectOnScreen(Rect r, _Screen s, String what) {
   expect(r.left, greaterThanOrEqualTo(-0.5), reason: '$what left edge off screen');
@@ -93,17 +90,25 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'layout error opening $key menu');
 
+          if (find.byType(MenuItemButton).evaluate().isEmpty) {
+            // Not enough room under the field: the sheet picker is used.
+            expect(find.byType(BottomSheet), findsOneWidget, reason: '$key opened neither a menu nor a sheet');
+            _expectOnScreen(tester.getRect(find.byType(BottomSheet)), s, '$key sheet');
+            final navTop = s.logical.height - s.navBar;
+            final list = tester.getRect(find.descendant(of: find.byType(BottomSheet), matching: find.byType(ListView)));
+            expect(list.bottom, lessThanOrEqualTo(navTop + 0.5), reason: '$key sheet list under the nav bar');
+            Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+            await tester.pumpAndSettle();
+            continue;
+          }
           final menu = _menuRect(tester);
           // horizontal: aligned with the field and exactly as wide
           expect((menu.left - input.left).abs(), lessThan(1.5), reason: '$key menu not aligned to field');
           expect((menu.width - input.width).abs(), lessThan(1.5), reason: '$key menu width ${menu.width} vs field ${input.width}');
-          // vertical: never covers its own field, stays on screen
-          final below = menu.top >= input.bottom - 0.5;
-          final above = menu.bottom <= input.top + 0.5;
-          expect(below || above, isTrue, reason: '$key menu $menu overlaps field $input');
-          if (key == 'top') expect(below, isTrue, reason: 'top field menu should open downward');
-          final gap = below ? menu.top - input.bottom : input.top - menu.bottom;
-          expect(gap, lessThan(24), reason: '$key menu is detached from its field (gap $gap)');
+          // vertical: directly below the field, never over it, never under the nav bar
+          expect(menu.top, greaterThanOrEqualTo(input.bottom - 0.5), reason: '$key menu $menu overlaps field $input');
+          expect(menu.top - input.bottom, lessThan(16), reason: '$key menu is detached from its field');
+          expect(menu.bottom, lessThanOrEqualTo(s.logical.height - s.navBar + 0.5), reason: '$key menu under the nav bar');
           _expectOnScreen(menu, s, '$key menu');
           expect(field.width, greaterThan(0));
 
@@ -114,6 +119,15 @@ void main() {
       });
     }
   }
+
+  testWidgets('short list opens as an anchored menu on a standard phone', (tester) async {
+    await _setScreen(tester, _screens[1]);
+    await tester.pumpWidget(_page(1.0));
+    await tester.tap(find.byKey(const Key('top')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNWidgets(_shortItems.length));
+    expect(find.byType(BottomSheet), findsNothing);
+  });
 
   testWidgets('choosing an item updates the field and calls onChanged', (tester) async {
     await _setScreen(tester, _screens[1]);

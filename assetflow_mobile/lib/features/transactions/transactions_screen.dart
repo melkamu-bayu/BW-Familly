@@ -132,12 +132,25 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                 ]),
               ),
               const Gap(8),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                OutlinedButton(onPressed: _q.page > 1 ? () => setState(() => _q = _q.copyWith(page: _q.page - 1)) : null, child: const Text('Previous')),
-                Text('Page ${_q.page}', style: const TextStyle(color: AppTheme.text2)),
-                OutlinedButton(
-                  onPressed: list.length == txnPageSize ? () => setState(() => _q = _q.copyWith(page: _q.page + 1)) : null,
-                  child: const Text('Next'),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _q.page > 1 ? () => setState(() => _q = _q.copyWith(page: _q.page - 1)) : null,
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text('Previous', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text('Page ${_q.page}', style: const TextStyle(color: AppTheme.text2)),
+                ),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: list.length == txnPageSize ? () => setState(() => _q = _q.copyWith(page: _q.page + 1)) : null,
+                    icon: const Icon(Icons.chevron_right),
+                    iconAlignment: IconAlignment.end,
+                    label: const Text('Next', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                 ),
               ]),
             ]);
