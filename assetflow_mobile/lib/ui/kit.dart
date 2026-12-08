@@ -22,9 +22,12 @@ class PageScaffold extends StatelessWidget {
   final Widget? floatingActionButton;
   final bool showBack;
 
-  /// Replaces the app bar with a custom header that scrolls with the page
-  /// (used by the branded home screen). [title] still names the page.
+  /// Custom content for the app bar (the branded home header). It stays
+  /// fixed at the top while the page scrolls; [title] still names the page.
   final Widget? header;
+
+  /// App-bar height when [header] is used.
+  final double headerHeight;
 
   const PageScaffold({
     super.key,
@@ -36,6 +39,7 @@ class PageScaffold extends StatelessWidget {
     this.floatingActionButton,
     this.showBack = false,
     this.header,
+    this.headerHeight = 76,
   });
 
   @override
@@ -44,7 +48,6 @@ class PageScaffold extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(16, header == null ? 4 : 8, 16, 96),
       children: [
-        if (header != null) header!,
         if (subtitle != null && header == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -55,7 +58,15 @@ class PageScaffold extends StatelessWidget {
     );
     return Scaffold(
       appBar: header != null
-          ? null
+          ? AppBar(
+              automaticallyImplyLeading: false,
+              toolbarHeight: headerHeight,
+              titleSpacing: 16,
+              title: header,
+              // a soft shadow appears when content scrolls under the fixed header
+              scrolledUnderElevation: 3,
+              shadowColor: const Color(0x260B1A33),
+            )
           : AppBar(
               automaticallyImplyLeading: showBack,
               title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 21)),
@@ -63,7 +74,7 @@ class PageScaffold extends StatelessWidget {
             ),
       floatingActionButton: floatingActionButton,
       body: SafeArea(
-        top: header != null,
+        top: false,
         child: onRefresh == null ? list : RefreshIndicator(onRefresh: onRefresh!, child: list),
       ),
     );
