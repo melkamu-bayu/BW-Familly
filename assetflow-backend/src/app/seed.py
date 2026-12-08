@@ -51,6 +51,7 @@ ROLE_PERMISSIONS = {
         ("reports", "read"),
         ("audit", "read"),
         ("notifications", "generate"),
+        ("intelligence", "read"), ("intelligence", "generate"),
         *[(r, a) for r in DOMAIN_RESOURCES for a in ("create", "read", "update")],
     ],
     "accountant": [
@@ -59,6 +60,7 @@ ROLE_PERMISSIONS = {
         ("accounts", "read"),
         ("reports", "read"),
         ("audit", "read"),
+        ("intelligence", "read"),
         *[(r, "read") for r in DOMAIN_RESOURCES],
     ],
     "staff": [

@@ -66,6 +66,19 @@ class Settings(BaseSettings):
     # --- Seeding ---
     # Initial super_admin credentials. In production the seed refuses to use
     # the built-in development password -- set SEED_ADMIN_PASSWORD instead.
+    # --- BW AI Business Intelligence: optional language-model provider ---
+    # Keys live only here (server environment), never in the mobile/web apps.
+    # AI_PROVIDER: "none" (default: deterministic engine only), "anthropic",
+    # or "openai_compatible" (OpenAI, Gemini's OpenAI endpoint, OpenRouter...).
+    AI_PROVIDER: str = "none"
+    AI_API_KEY: str | None = None
+    AI_MODEL: str | None = None
+    AI_BASE_URL: str | None = None
+    AI_TIMEOUT_SECONDS: int = 30
+    AI_MONTHLY_BUDGET_USD: float = 10.0
+    AI_PRICE_INPUT_PER_MTOK_USD: float = 0.0   # for cost tracking; set from the provider's price list
+    AI_PRICE_OUTPUT_PER_MTOK_USD: float = 0.0
+
     SEED_ADMIN_EMAIL: str = "admin@assetflow.app"
     SEED_ADMIN_PASSWORD: str | None = None
 

@@ -33,3 +33,11 @@ from app.models.financial import (  # noqa: F401
     ProjectTransaction,
 )
 from app.models.support import Attachment, Notification, AuditLog  # noqa: F401
+from app.models.intelligence import (  # noqa: F401
+    MarketResearchItem,
+    BusinessTarget,
+    IntelligenceReport,
+    AdvisorConversation,
+    AdvisorMessage,
+    AIUsage,
+)

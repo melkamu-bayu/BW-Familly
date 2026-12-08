@@ -82,7 +82,7 @@ jobs:
           case "$url" in http*) ;; *) url="https://$url";; esac
           echo "Service URL: $url"
           for i in $(seq 1 12); do curl -fsS "$url/health/ready" && break; sleep 10; done; echo
-          curl -fsS "$url/health/ready" | grep -q '"schema_revision":"0002"'
+          curl -fsS "$url/health/ready" | grep -q '"schema_revision":"0003"'
           curl -fsS -o /dev/null -w "admin site: %{http_code}\n" "$url/"
           code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H 'Content-Type: application/json' -d '{"email":"deploy-check-nobody@example.com","password":"x"}' "$url/api/v1/auth/login")
           echo "login (unknown user): $code"; [ "$code" = "401" ]
