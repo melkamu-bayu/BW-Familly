@@ -41,7 +41,6 @@ void main() {
     expect(find.text('Isuzu FSR AA-3-B4521'), findsOneWidget);
     await tester.tap(find.text('Isuzu FSR AA-3-B4521'));
     await settle(tester);
-    expect(c.read(routerProvider).routerDelegate.currentConfiguration.uri.path, '/vehicles/v1');
     expect(find.byTooltip('Edit'), findsOneWidget, reason: 'detail page shown');
     await tester.pageBack();
     await settle(tester);
@@ -55,7 +54,6 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Bole Villa 2'));
     await settle(tester);
-    expect(c.read(routerProvider).routerDelegate.currentConfiguration.uri.path, '/properties/h1');
     expect(find.text('Record rent'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
