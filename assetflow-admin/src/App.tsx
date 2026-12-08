@@ -15,6 +15,7 @@ const Properties = lazy(() => import('./pages/Properties'));
 const Shop = lazy(() => import('./pages/Shop'));
 const Project = lazy(() => import('./pages/Project'));
 const Reports = lazy(() => import('./pages/Reports'));
+const Intelligence = lazy(() => import('./pages/Intelligence'));
 const Notifications = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Notifications })));
 const Users = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Users })));
 const Audit = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Audit })));
@@ -55,6 +56,7 @@ function Shell() {
         <Route path="shop" element={<Guard perm={['shop', 'read']}><Shop /></Guard>} />
         <Route path="project" element={<Guard perm={['projects', 'read']}><Project /></Guard>} />
         <Route path="reports" element={<Guard perm={['reports', 'read']}><Reports /></Guard>} />
+        <Route path="intelligence" element={<Guard perm={['intelligence', 'read']}><Intelligence /></Guard>} />
         <Route path="notifications" element={<Guard><Notifications /></Guard>} />
         <Route path="users" element={<Guard perm={['users', 'read']}><Users /></Guard>} />
         <Route path="audit" element={<Guard perm={['audit', 'read']}><Audit /></Guard>} />
