@@ -69,7 +69,7 @@ def build(category: str, rows: list[dict]) -> bytes:
     for r in rows:
         ws.append([r.get(c.key) for c in spec.columns])
     about = wb.create_sheet("About")
-    about["A1"] = f"SAMPLE {spec.title} import file for BW Familly Asset Manager (fictional data)."
+    about["A1"] = f"SAMPLE {spec.title} import file for BW Family Asset Manager (fictional data)."
     about["A2"] = "Business units 'Shops'/'Projects' and accounts 'Main Cash'/'Main Bank Account' come from the default setup; replace them with your own."
     buf = io.BytesIO()
     wb.save(buf)

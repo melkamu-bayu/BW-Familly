@@ -42,7 +42,7 @@ export default function Intelligence() {
     <>
       <PageHeader
         title="BW AI Business Intelligence"
-        subtitle="Performance, forecasts, risks and growth options computed from BW Familly's recorded transactions."
+        subtitle="Performance, forecasts, risks and growth options computed from BW Family's recorded transactions."
         actions={ai ? <span className="muted" style={{ fontSize: 12 }} data-testid="ai-mode">{ai.configured ? `AI wording: ${ai.provider} · ${ai.model}` : 'Deterministic engine (no AI provider configured)'}</span> : null}
       />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
@@ -341,7 +341,7 @@ function Market({ canManage }: { canManage: boolean }) {
                 <div className="card-body" style={{ fontSize: 14, display: 'grid', gap: 8 }}>
                   <div className="muted" style={{ fontSize: 12 }}>{i.publisher} · published {i.published_on ? date(i.published_on) : 'date not stated'} · researched {date(i.researched_on)} · <a href={i.url} target="_blank" rel="noreferrer noopener">source</a></div>
                   <div><strong>Findings (paraphrased from the source)</strong><List items={i.findings} /></div>
-                  {i.implications && <div><strong>Interpretation for BW Familly</strong> <span className="muted">(AI-generated hypothesis, not a fact)</span><div>{i.implications}</div></div>}
+                  {i.implications && <div><strong>Interpretation for BW Family</strong> <span className="muted">(AI-generated hypothesis, not a fact)</span><div>{i.implications}</div></div>}
                   <div className="muted" style={{ fontSize: 12 }}>Relevant to: {i.business_lines.map(humanize).join(', ')}</div>
                   {canManage && i.status === 'pending_review' && <div style={{ display: 'flex', gap: 8 }}>
                     <button className="btn btn-sm btn-primary" onClick={() => act.mutate({ id: i.id, action: 'approve' })}>Approve after checking the source</button>

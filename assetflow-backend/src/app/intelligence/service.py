@@ -155,7 +155,7 @@ def executive_summary(ledger: Ledger, research: list[dict]) -> dict:
             if len(opportunities) >= 5:
                 break
     if cov["revenue_rows"] + cov["expense_rows"] == 0:
-        headline = ("BW Familly's business structure is set up (vehicles, machines, rental houses, shop and gold project), "
+        headline = ("BW Family's business structure is set up (vehicles, machines, rental houses, shop and gold project), "
                     "but no revenue or expense has been recorded yet, so performance cannot be measured. Recording transactions is the first priority.")
     else:
         l12 = ov["last_12_months"]

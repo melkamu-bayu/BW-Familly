@@ -59,7 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Ask your BW Familly Asset Manager administrator to reset your password from the admin console.',
+          'Ask your BW Family Asset Manager administrator to reset your password from the admin console.',
         ),
       ),
     );
@@ -138,7 +138,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ],
           ),
           child: Semantics(
-            label: 'BW Familly logo',
+            label: 'BW Family logo',
             image: true,
             child: Image.asset('assets/bw_logo.png', fit: BoxFit.contain, cacheWidth: 336),
           ),
@@ -147,7 +147,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: 14),
 
         const Text(
-          'BW Familly Asset Manager',
+          'BW Family Asset Manager',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 26,

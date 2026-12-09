@@ -85,7 +85,7 @@ export function Layout() {
         <div className="brand">
           <img src="/logo.png" alt="" />
           <div>
-            <strong>BW Familly Asset Manager</strong>
+            <strong>BW Family Asset Manager</strong>
             <small>Admin console</small>
           </div>
         </div>

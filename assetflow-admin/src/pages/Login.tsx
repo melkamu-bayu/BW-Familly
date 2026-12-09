@@ -38,7 +38,7 @@ export default function Login() {
       <section className="login-hero">
         <div className="brand" style={{ padding: 0 }}>
           <img src="/logo.png" alt="" />
-          <strong>BW Familly Asset Manager</strong>
+          <strong>BW Family Asset Manager</strong>
         </div>
         <div>
           <h1>Run every vehicle, house, shop and project from one console.</h1>
@@ -48,13 +48,13 @@ export default function Login() {
             <li>Role-based access with a full audit trail</li>
           </ul>
         </div>
-        <small style={{ color: '#8ea3c6' }}>Same data as the BW Familly Asset Manager mobile app.</small>
+        <small style={{ color: '#8ea3c6' }}>Same data as the BW Family Asset Manager mobile app.</small>
       </section>
       <section className="login-panel">
         <form className="login-card stack" onSubmit={submit} noValidate>
           <div>
             <h2>Sign in</h2>
-            <p className="muted" style={{ margin: 0 }}>Use your BW Familly Asset Manager account.</p>
+            <p className="muted" style={{ margin: 0 }}>Use your BW Family Asset Manager account.</p>
           </div>
           {error && <div className="alert error" role="alert">{error}</div>}
           <Field label="Email">

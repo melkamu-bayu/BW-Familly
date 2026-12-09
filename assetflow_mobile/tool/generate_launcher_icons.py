@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Android launcher icons from the official BW Familly logo.
+"""Generate the Android launcher icons from the official BW Family logo.
 
 Why this exists: shipped as a single "legacy" icon, the logo (a blue
 rounded tile with the emblem) is placed by modern launchers - Samsung One

@@ -180,7 +180,7 @@ void main() {
     // 1. Sign in; branded home page.
     await signIn(tester);
     expect(heading, findsOneWidget, reason: 'home heading');
-    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Familly logo'), findsOneWidget, reason: 'home logo');
+    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Family logo'), findsOneWidget, reason: 'home logo');
     expect(find.text('Dashboard'), findsNothing, reason: 'old heading removed');
 
     // 2. Validation: an empty expense form is refused with field errors.

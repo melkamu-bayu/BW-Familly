@@ -132,7 +132,7 @@ FakeApi realisticApi() {
     ])
     ..on('GET /audit-logs', {
       'items': [
-        {'id': 'x1', 'entity_type': 'expense_transaction', 'entity_id': 't1', 'action': 'create', 'user_email': 'owner@bwfamilly.example', 'created_at': '2026-12-07T10:00:00Z', 'new_value': {'amount': '18500.00'}},
+        {'id': 'x1', 'entity_type': 'expense_transaction', 'entity_id': 't1', 'action': 'create', 'user_email': 'owner@bwfamily.example', 'created_at': '2026-12-07T10:00:00Z', 'new_value': {'amount': '18500.00'}},
       ],
       'total': 1,
     })

@@ -5,7 +5,7 @@ Findings are paraphrased summaries of the cited sources. `fact_type`:
   reported       - reported by established media / aggregators citing others
   projection     - forecast or projection by the named institution
   estimate       - commercial market-research estimate
-Implications are labelled AI-generated interpretations for BW Familly and
+Implications are labelled AI-generated interpretations for BW Family and
 are hypotheses for management to judge, not facts.
 """
 
@@ -24,7 +24,7 @@ ITEMS = [
             "Monthly CPI rose 1.8% in September 2026.",
         ],
         "business_lines": ["ALL"],
-        "implications": "Costs (fuel, parts, wages, materials) are rising roughly 15% a year; prices and rents that stay flat lose about that much in real terms. Compare BW Familly's own margin trend against this rate.",
+        "implications": "Costs (fuel, parts, wages, materials) are rising roughly 15% a year; prices and rents that stay flat lose about that much in real terms. Compare BW Family's own margin trend against this rate.",
         "review_after": "2027-01-15",
     },
     {
@@ -211,7 +211,7 @@ ITEMS = [
             "Publication date not shown on the page; the cap concerns fiscal year 2026/27.",
         ],
         "business_lines": ["RENTAL_HOUSES"],
-        "implications": "If a BW Familly house is in Addis Ababa, rent rises on renewal are capped at 11.5% (below inflation of ~15%). Location of the houses must be confirmed before applying this.",
+        "implications": "If a BW Family house is in Addis Ababa, rent rises on renewal are capped at 11.5% (below inflation of ~15%). Location of the houses must be confirmed before applying this.",
         "review_after": "2027-07-07",
     },
     {
@@ -240,7 +240,7 @@ ITEMS = [
             "Turnover tax is repealed; Category B taxpayers pay tax on gross sales at 2-9% (VAT-registered businesses excluded).",
         ],
         "business_lines": ["ALL"],
-        "implications": "Tax on rental income and business income changed; confirm BW Familly's taxpayer category and record tax payments under the 'tax' expense category.",
+        "implications": "Tax on rental income and business income changed; confirm BW Family's taxpayer category and record tax payments under the 'tax' expense category.",
         "review_after": "2027-07-08",
     },
     {

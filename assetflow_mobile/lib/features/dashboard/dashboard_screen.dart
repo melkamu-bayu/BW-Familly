@@ -160,7 +160,7 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-/// Home-page header: the BW Familly logo, the product name and the
+/// Home-page header: the BW Family logo, the product name and the
 /// greeting, with the notification bell aligned to the logo.
 class BrandHeader extends StatelessWidget {
   final String? greeting;
@@ -182,7 +182,7 @@ class BrandHeader extends StatelessWidget {
     final logo = width < 360 ? 40.0 : (width < 600 ? 46.0 : 56.0);
     return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       Semantics(
-        label: 'BW Familly logo',
+        label: 'BW Family logo',
         image: true,
         child: Image.asset('assets/bw_logo.png', width: logo, height: logo, fit: BoxFit.contain, cacheWidth: 168),
       ),
