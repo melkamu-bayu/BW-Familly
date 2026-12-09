@@ -12,13 +12,13 @@ test('API health, readiness and docs', async ({ request }) => {
   expect(health.status()).toBe(200);
   expect(await health.json()).toMatchObject({ status: 'ok', environment: 'production', version: '1.1.0' });
   const ready = await request.get(`${API}/health/ready`);
-  expect(await ready.json()).toMatchObject({ status: 'ready', database: 'ok', schema_revision: '0003' });
+  expect(await ready.json()).toMatchObject({ status: 'ready', database: 'ok', schema_revision: '0004' });
   expect(health.headers()['x-content-type-options']).toBe('nosniff');
   expect((await request.get(`${API}/openapi.json`)).status()).toBe(200);
 });
 
 test('API enforces authentication on protected endpoints', async ({ request }) => {
-  for (const path of ['/auth/me', '/dashboard/summary', '/revenue', '/users', '/audit-logs', '/backup/manifest', '/business-units', '/intelligence/overview', '/intelligence/market', '/intelligence/forecasts']) {
+  for (const path of ['/auth/me', '/dashboard/summary', '/revenue', '/users', '/audit-logs', '/backup/manifest', '/business-units', '/intelligence/overview', '/intelligence/market', '/intelligence/forecasts', '/imports/categories', '/imports/batches', '/imports/templates/revenue']) {
     const r = await request.get(`${API}/api/v1${path}`);
     expect(r.status(), path).toBe(401);
   }
@@ -27,6 +27,14 @@ test('API enforces authentication on protected endpoints', async ({ request }) =
   expect(bad.status()).toBe(401);
   const body = await bad.json();
   expect(body.success).toBe(false);
+});
+
+test('a 3 MB import upload reaches the API through the admin domain (no proxy size limit below the app limit)', async ({ request }) => {
+  // Unauthenticated, so nothing is stored: the app must answer 401, not a proxy 413.
+  const r = await request.post(`${ADMIN}/api/v1/imports/revenue/validate`, {
+    multipart: { file: { name: 'smoke.csv', mimeType: 'text/csv', buffer: Buffer.alloc(3 * 1024 * 1024, 'a') } },
+  });
+  expect(r.status()).toBe(401);
 });
 
 test('CORS allows the admin origin', async ({ request }) => {
@@ -51,6 +59,7 @@ test('admin site loads with security headers and reaches the API', async ({ page
   // SPA deep links resolve to the app.
   expect((await request.get(`${ADMIN}/vehicles`)).status()).toBe(200);
   expect((await request.get(`${ADMIN}/intelligence`)).status()).toBe(200);
+  expect((await request.get(`${ADMIN}/imports`)).status()).toBe(200);
 
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('401') && errors.push(m.text()));

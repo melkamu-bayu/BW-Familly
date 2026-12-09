@@ -26,6 +26,9 @@ def _safe_cell(value):
     return value
 
 
+safe_cell = _safe_cell  # public name, also used by the bulk import templates and error reports
+
+
 def to_csv_bytes(headers: list[str], rows: list[list]) -> bytes:
     buffer = io.StringIO()
     writer = csv.writer(buffer)

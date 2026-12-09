@@ -218,3 +218,34 @@ export async function download(path: string, query: Query, fallbackName: string)
 export function newIdempotencyKey(): string {
   return crypto.randomUUID();
 }
+
+/**
+ * Multipart upload with progress (fetch has no upload progress). Retries once
+ * after refreshing an expired session, like `request`.
+ */
+export function upload<T>(path: string, file: File, onProgress?: (fraction: number) => void): Promise<T> {
+  const send = (): Promise<{ status: number; body: unknown }> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', buildUrl(path));
+      xhr.setRequestHeader('Accept', 'application/json');
+      if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+      xhr.onload = () => {
+        let body: unknown = null;
+        try { body = JSON.parse(xhr.responseText); } catch { /* non-JSON */ }
+        resolve({ status: xhr.status, body });
+      };
+      xhr.onerror = () => reject(new ApiError(0, messageFrom(null, 0)));
+      const form = new FormData();
+      form.append('file', file);
+      xhr.send(form);
+    });
+  return (async () => {
+    let r = await send();
+    if (r.status === 401 && (await refreshSession())) r = await send();
+    if (r.status === 401) { tokens.clear(); sessionListeners.forEach((l) => l()); }
+    if (r.status < 200 || r.status >= 300) throw new ApiError(r.status, messageFrom(r.body, r.status), r.body);
+    return r.body as T;
+  })();
+}

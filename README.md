@@ -13,6 +13,7 @@ Business, revenue and expense management for a family business portfolio — veh
 - [Architecture](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE_SCHEMA.md) · [API](docs/API_DOCUMENTATION.md)
 - [Mobile audit & admin/mobile feature matrix](docs/MOBILE_AUDIT.md)
 - [BW AI Business Intelligence](docs/AI_BUSINESS_INTELLIGENCE.md): metrics, forecasting method, alerts, market research, advisor, governance and the optional AI provider settings
+- [Bulk Import Center](docs/BULK_IMPORT.md): Excel/CSV templates and imports for revenue, expenses, products, sales and purchases (sample files in docs/import-samples)
 - [Deployment guide](docs/DEPLOYMENT_GUIDE.md) · [Testing report](docs/TESTING_REPORT.md) · [Security report](docs/SECURITY_REPORT.md) · [Changelog](CHANGELOG.md)
 
 ## Quick start (local)

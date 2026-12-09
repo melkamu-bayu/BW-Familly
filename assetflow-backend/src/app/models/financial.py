@@ -65,6 +65,7 @@ class ExpenseTransaction(Base, UUIDPKMixin, SoftDeleteMixin):
     payment_method: Mapped[str | None] = mapped_column(String(30))
     payment_status: Mapped[str] = mapped_column(String(20), default="paid")
     invoice_number: Mapped[str | None] = mapped_column(String(60))
+    reference_number: Mapped[str | None] = mapped_column(String(60))  # internal voucher reference (bulk import key)
     txn_date: Mapped[date] = mapped_column(Date, nullable=False)
     idempotency_key: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), unique=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))

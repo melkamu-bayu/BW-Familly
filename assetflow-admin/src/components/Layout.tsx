@@ -15,6 +15,7 @@ const icons: Record<string, ReactNode> = {
   pick: <path d="M14 4l6 6-2 2-6-6 2-2Zm-2 4L4 16v4h4l8-8" fill="none" stroke="currentColor" strokeWidth="1.8" />,
   chart: <path d="M4 20V10m6 10V4m6 16v-7m4 7H2" fill="none" stroke="currentColor" strokeWidth="1.8" />,
   bell: <path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2Zm4 4h4" fill="none" stroke="currentColor" strokeWidth="1.8" />,
+  upload: <path d="M12 15V4m0 0-4 4m4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />,
   users: <path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 10a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6m5 16a6 6 0 0 0-4-5.6" fill="none" stroke="currentColor" strokeWidth="1.8" />,
   log: <path d="M6 3h9l4 4v14H6V3Zm3 7h7M9 14h7M9 18h4" fill="none" stroke="currentColor" strokeWidth="1.8" />,
   db: <path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" fill="none" stroke="currentColor" strokeWidth="1.8" />,
@@ -57,6 +58,7 @@ const sections: { title: string; items: NavItem[] }[] = [
     title: 'Administration',
     items: [
       { to: '/notifications', label: 'Notifications', icon: 'bell' },
+      { to: '/imports', label: 'Import Center', icon: 'upload', perm: ['imports', 'create'] },
       { to: '/users', label: 'Users & Roles', icon: 'users', perm: ['users', 'read'] },
       { to: '/audit', label: 'Audit Trail', icon: 'log', perm: ['audit', 'read'] },
       { to: '/backup', label: 'Backup', icon: 'db', perm: ['backup', 'read'] },
