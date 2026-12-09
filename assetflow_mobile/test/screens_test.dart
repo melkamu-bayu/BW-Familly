@@ -55,11 +55,11 @@ void main() {
       ]);
     await pumpScreen(tester, const DashboardScreen(), api, user: testUser(fullName: 'BW Family'));
 
-    final heading = find.byWidgetPredicate((w) => w is Text && (w.data ?? '').replaceAll('\u00A0', ' ') == 'BW Familly Asset Manager');
+    final heading = find.byWidgetPredicate((w) => w is Text && (w.data ?? '').replaceAll('\u00A0', ' ') == 'BW Family Asset Manager');
     expect(heading, findsOneWidget);
-    expect(AppConfig.appName, 'BW Familly Asset Manager');
+    expect(AppConfig.appName, 'BW Family Asset Manager');
     expect(find.text('Dashboard'), findsNothing);
-    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Familly logo'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Family logo'), findsOneWidget);
     expect(find.text('Welcome back, BW.'), findsOneWidget);
     expect(find.text('2'), findsOneWidget, reason: 'unread badge');
     // fixed header: the title lives in the app bar, on one line
@@ -68,7 +68,7 @@ void main() {
     expect(title.maxLines, 1);
     expect(find.ancestor(of: heading, matching: find.byType(FittedBox)), findsOneWidget);
     // logo, heading and bell share one row; heading sits right of the logo
-    final logo = tester.getRect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Familly logo'));
+    final logo = tester.getRect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'BW Family logo'));
     final before = tester.getRect(heading);
     expect(before.left, greaterThan(logo.right));
     // the heading stays where it is while the page scrolls

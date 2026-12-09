@@ -1,7 +1,7 @@
 class AppConfig {
   AppConfig._();
 
-  static const String appName = 'BW Familly Asset Manager';
+  static const String appName = 'BW Family Asset Manager';
 
   /// Shown on the More tab; keep in step with `version:` in pubspec.yaml.
   static const String appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '2.0.0');

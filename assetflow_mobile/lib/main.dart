@@ -17,7 +17,7 @@ class AssetFlowApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title: 'BW Familly Asset Manager',
+      title: 'BW Family Asset Manager',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       routerConfig: router,

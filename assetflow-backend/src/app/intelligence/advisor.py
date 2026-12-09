@@ -75,7 +75,7 @@ def _pct(text: str) -> float | None:
 def _no_data_note(cov: dict) -> str | None:
     if cov["revenue_rows"] + cov["expense_rows"] == 0:
         return ("No revenue or expense transactions are recorded yet, so I cannot measure performance. "
-                "Everything below about BW Familly's own results will become available as transactions are entered.")
+                "Everything below about BW Family's own results will become available as transactions are entered.")
     if cov["complete_months"] < 3:
         return f"Only {cov['complete_months']} complete month(s) of records exist; figures are early indications, not trends."
     return None
@@ -110,7 +110,7 @@ def answer(question: str, ledger: Ledger, research: list[dict], *, previous: dic
         h = ov["health"]
         if h["score"] is not None:
             fact("Business health score", h["score"], "/100", "health score")
-        lines = [f"Over the last 12 complete months BW Familly recorded revenue of {_fmt(l12['revenue'])}, expenses of {_fmt(l12['expenses'])} "
+        lines = [f"Over the last 12 complete months BW Family recorded revenue of {_fmt(l12['revenue'])}, expenses of {_fmt(l12['expenses'])} "
                  f"and net profit of {_fmt(l12['net_profit'])}" + (f" (margin {l12['net_margin_pct']}%)." if l12["net_margin_pct"] is not None else ".")]
         comp = next((c for c in ov["comparisons"] if c["key"] == "quarter"), None)
         if comp and comp["status"] == "ok":
@@ -213,7 +213,7 @@ def answer(question: str, ledger: Ledger, research: list[dict], *, previous: dic
         topics = ("construction", "transport", "mining", "real_estate", "macro") if intent == "market" else ("macro", "construction", "transport")
         picked = [r for r in relevant if r["topic"] in topics][:6]
         sources = picked
-        text = "Current Ethiopian market research relevant to BW Familly's business lines (facts are from the cited sources; implications are AI interpretations):"
+        text = "Current Ethiopian market research relevant to BW Family's business lines (facts are from the cited sources; implications are AI interpretations):"
         table = {"columns": ["Topic", "Finding", "Implication (interpretation)"],
                  "rows": [[r["topic"], r["findings"][0], r.get("implications") or ""] for r in picked]}
         if intent == "expansion":
@@ -308,7 +308,7 @@ def answer(question: str, ledger: Ledger, research: list[dict], *, previous: dic
             extra["simulation"] = {"label": sim["label"], "assumptions": sim["assumptions"], "totals": t}
 
     else:
-        text = ("I can answer questions about BW Familly's recorded performance, growth or losses, forecasts, risks, costs, best-performing assets, "
+        text = ("I can answer questions about BW Family's recorded performance, growth or losses, forecasts, risks, costs, best-performing assets, "
                 "idle assets, Ethiopian market opportunities, expansion, priorities, revenue targets and what-if changes "
                 "(e.g. 'what if sales declined by 10%?').")
 
@@ -325,7 +325,7 @@ def answer(question: str, ledger: Ledger, research: list[dict], *, previous: dic
 
 
 SYSTEM_PROMPT = (
-    "You are the business advisor inside BW Familly Asset Manager. Rewrite the DRAFT answer for the company's management "
+    "You are the business advisor inside BW Family Asset Manager. Rewrite the DRAFT answer for the company's management "
     "in clear, plain language, in the same language as the QUESTION (English or Amharic). Rules: use only the FACTS and DRAFT; "
     "never introduce a number, date, competitor, price or statistic that is not in them; keep every uncertainty statement; "
     "do not promise outcomes; at most 170 words; no markdown tables."

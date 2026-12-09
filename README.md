@@ -1,4 +1,4 @@
-# BW Familly Asset Manager (AssetFlow)
+# BW Family Asset Manager (AssetFlow)
 
 Business, revenue and expense management for a family business portfolio — vehicles, heavy machines, rental houses, a construction-materials shop and a gold-mining project — with one shared ledger.
 

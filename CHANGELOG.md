@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.1 — 2026-12-09 (branch `fix/bw-family-branding`)
+
+### Fixed
+- Official name is now spelled **BW Family Asset Manager** everywhere it is shown: admin web (browser title, login, sidebar, error messages, BI texts), mobile app (Android app label, login, home header, logo accessibility label, app-lock prompt, error messages), backend texts (BI advisor/summary, import templates, template download file names) and docs.
+- Migration 0005 (data only, reversible) corrects the spelling in the three curated market-research texts already stored in the database.
+- `tests/test_branding.py` and `e2e/branding.spec.ts` guard against the old spelling.
+- Unchanged on purpose: the EthioDeploy domain/project `bw-familly` (live URL used by the deployed apps), the GitHub repository name, and historical changelog entries.
+
 ## 2.2.0 — 2026-12-09 (Bulk Import Center, branch `feature/bulk-import`)
 
 ### Added

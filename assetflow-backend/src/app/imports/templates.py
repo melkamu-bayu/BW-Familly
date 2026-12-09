@@ -54,7 +54,7 @@ def xlsx_template(spec: Spec, db: Session) -> bytes:
     ins.column_dimensions["A"].width = 28
     ins.column_dimensions["B"].width = 12
     ins.column_dimensions["C"].width = 100
-    ins["A1"] = f"BW Familly Asset Manager - {spec.title} import template"
+    ins["A1"] = f"BW Family Asset Manager - {spec.title} import template"
     ins["A1"].font = Font(bold=True, size=14, color=NAVY)
     ins["A2"] = spec.description
     ins["A2"].alignment = Alignment(wrap_text=True)
@@ -101,7 +101,7 @@ def xlsx_template(spec: Spec, db: Session) -> bytes:
             ws.column_dimensions[get_column_letter(i)].width = max(col.width, len(col.header) + 4)
         ws.freeze_panes = "A2"
     for i, col in enumerate(spec.columns, start=1):
-        data.cell(row=1, column=i).comment = Comment(col.help + (" (required)" if col.required else " (optional)"), "BW Familly")
+        data.cell(row=1, column=i).comment = Comment(col.help + (" (required)" if col.required else " (optional)"), "BW Family")
         for rr, val in ((2, col.example), (3, col.example2)):
             v = _example(col, val, lists)
             if v not in (None, ""):

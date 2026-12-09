@@ -98,9 +98,9 @@ def template(category: str, format: str = Query("xlsx", pattern="^(xlsx|csv)$"),
     _require_category(db, user, spec)
     if format == "csv":
         return Response(templates.csv_template(spec), media_type="text/csv; charset=utf-8",
-                        headers={"Content-Disposition": f'attachment; filename="bw-familly-{spec.key}-import-template.csv"'})
+                        headers={"Content-Disposition": f'attachment; filename="bw-family-{spec.key}-import-template.csv"'})
     return Response(templates.xlsx_template(spec, db), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="bw-familly-{spec.key}-import-template.xlsx"'})
+                    headers={"Content-Disposition": f'attachment; filename="bw-family-{spec.key}-import-template.xlsx"'})
 
 
 async def _read_limited(file: UploadFile) -> bytes:

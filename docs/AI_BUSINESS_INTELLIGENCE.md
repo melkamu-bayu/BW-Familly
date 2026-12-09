@@ -1,6 +1,6 @@
 # BW AI Business Intelligence
 
-BW AI Business Intelligence is the management analytics module of BW Familly Asset Manager. It is available in the admin web (**BW AI Business Intelligence** in the sidebar) and in the mobile app (**More → BW AI Business Intelligence**).
+BW AI Business Intelligence is the management analytics module of BW Family Asset Manager. It is available in the admin web (**BW AI Business Intelligence** in the sidebar) and in the mobile app (**More → BW AI Business Intelligence**).
 
 It has eight sections:
 

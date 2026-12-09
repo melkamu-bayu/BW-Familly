@@ -1,7 +1,7 @@
 """Strategic growth planner.
 
 Initiatives come from a fixed, documented catalogue. Each one is included
-only when its trigger is met by BW Familly's own records or by an approved
+only when its trigger is met by BW Family's own records or by an approved
 market-research item, and it cites that evidence. Financial impacts are
 calculated only from recorded figures (e.g. "5% of last 12 months' fuel
 spend"); when the records needed are missing the initiative says which
