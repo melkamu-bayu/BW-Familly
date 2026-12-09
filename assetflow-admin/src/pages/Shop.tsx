@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { api, newIdempotencyKey } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { errorText, useAccounts, useAction } from '../lib/hooks';
@@ -34,6 +35,7 @@ export default function Shop() {
         subtitle="Construction materials: stock, purchases, sales and margins."
         actions={canCreate && (
           <>
+            {can('imports', 'create') && <Link className="btn" to="/imports">Import from Excel</Link>}
             <button className="btn" onClick={() => setModal('purchase')}>Record purchase</button>
             <button className="btn btn-primary" onClick={() => setModal('sale')}>Record sale</button>
           </>

@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { api, download, newIdempotencyKey } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { errorText, useAccounts, useAction, useBusinessUnits } from '../lib/hooks';
@@ -63,6 +64,7 @@ export default function Transactions() {
         subtitle="Every financial entry, from the mobile app, shop, rentals and projects."
         actions={
           <>
+            {can('imports', 'create') && <Link className="btn" to="/imports">Import from Excel</Link>}
             {can('reports', 'read') && (
               <>
                 <button className="btn" onClick={() => exportAs('csv')}>Export CSV</button>
