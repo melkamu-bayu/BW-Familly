@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     AI_PRICE_INPUT_PER_MTOK_USD: float = 0.10
     AI_PRICE_OUTPUT_PER_MTOK_USD: float = 0.50
     AI_WEB_SEARCH_PRICE_USD: float = 0.01      # per search request (Anthropic: $10 / 1,000)
+    # Bulk import limits
+    IMPORT_MAX_FILE_MB: float = 5.0
+    IMPORT_MAX_ROWS: int = 5000
 
     SEED_ADMIN_EMAIL: str = "admin@assetflow.app"
     SEED_ADMIN_PASSWORD: str | None = None

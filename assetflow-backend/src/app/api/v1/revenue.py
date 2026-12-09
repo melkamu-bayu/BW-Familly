@@ -10,10 +10,9 @@ from app.core.dependencies import require_permission
 from app.models.identity import User
 from app.models.financial import RevenueTransaction
 from app.schemas.financial import RevenueCreate, RevenueOut
-from app.services.transaction_code import generate_transaction_code
 from app.services.audit_service import log_action
 from app.services.financial_calculator import recompute_account_balance
-from app.services.lookups import require_account, require_business_unit
+from app.services.ledger_service import record_revenue
 
 router = APIRouter(prefix="/revenue", tags=["revenue"])
 
@@ -32,44 +31,7 @@ def create_revenue(
     if existing is not None:
         return existing
 
-    require_business_unit(db, payload.business_unit_id)
-    require_account(db, payload.account_id)
-
-    code = generate_transaction_code(
-        db, prefix="REV", table_name="revenue_transactions", code_column=RevenueTransaction.transaction_code
-    )
-
-    txn = RevenueTransaction(
-        transaction_code=code,
-        business_unit_id=payload.business_unit_id,
-        account_id=payload.account_id,
-        customer_id=payload.customer_id,
-        category=payload.category,
-        description=payload.description,
-        amount=payload.amount,
-        currency=payload.currency,
-        payment_method=payload.payment_method,
-        payment_status=payload.payment_status,
-        reference_number=payload.reference_number,
-        txn_date=payload.txn_date,
-        idempotency_key=payload.idempotency_key,
-        created_by=current_user.id,
-    )
-    db.add(txn)
-    db.flush()  # get txn.id without committing yet
-
-    log_action(
-        db,
-        user_id=current_user.id,
-        entity_type="revenue_transaction",
-        entity_id=txn.id,
-        action="create",
-        new_value={"amount": str(payload.amount), "category": payload.category, "business_unit_id": str(payload.business_unit_id)},
-    )
-
-    # Recompute the account balance in the SAME transaction, so revenue,
-    # balance update, and audit log either all commit or all roll back together.
-    recompute_account_balance(db, payload.account_id)
+    txn = record_revenue(db, user_id=current_user.id, **payload.model_dump())
 
     db.commit()
     db.refresh(txn)

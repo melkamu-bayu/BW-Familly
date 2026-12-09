@@ -18,6 +18,7 @@ from app.api.v1 import (
     users,
     business_units,
     intelligence,
+    imports,
 )
 
 api_router = APIRouter()
@@ -39,3 +40,4 @@ api_router.include_router(backup.router)
 api_router.include_router(users.router)
 api_router.include_router(business_units.router)
 api_router.include_router(intelligence.router)
+api_router.include_router(imports.router)

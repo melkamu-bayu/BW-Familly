@@ -41,3 +41,4 @@ from app.models.intelligence import (  # noqa: F401
     AdvisorMessage,
     AIUsage,
 )
+from app.models.imports import ImportBatch  # noqa: E402,F401
