@@ -166,8 +166,8 @@ def user_detail(
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    sessions = db.execute(select(func.count(RefreshToken.id)).where(
-        RefreshToken.user_id == user.id, RefreshToken.revoked.is_(False), RefreshToken.expires_at > _now())).scalar_one()
+    from app.services import sessions as session_service
+    sessions = len({r.session_id for r in session_service.active_session_rows(db, user.id)})   # idle ones excluded
     deleted_by = db.get(User, user.deleted_by) if user.deleted_by else None
     logs = db.execute(select(AuditLog).where(or_(AuditLog.user_id == user.id, AuditLog.entity_id == user.id))
                       .order_by(AuditLog.created_at.desc()).limit(20)).scalars().all()

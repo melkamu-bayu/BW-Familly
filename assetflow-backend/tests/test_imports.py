@@ -144,7 +144,10 @@ def test_revenue_import_modes_and_ledger(client, admin, ref):
     before = bal(client, admin, ref["account_id"])
     rows = [{"txn_date": D, "reference": f"REV-IMP-{i}", "category": "trip_income", "description": "haulage", "customer": "Import Test Customer",
              "business_unit": ref["unit"], "account": ref["account"], "amount": 1000 + i, "payment_method": "cash", "notes": "n"} for i in range(3)]
-    b = upload(client, admin, "revenue", xlsx("revenue", rows)).json()
+    # One file, uploaded twice below: .xlsx files embed their creation time, so
+    # building it again could give different bytes and defeat the same-file check.
+    original = xlsx("revenue", rows)
+    b = upload(client, admin, "revenue", original).json()
     assert b["status"] == "validated" and b["summary"]["new_records"] == 3 and b["summary"]["new_customers"] == ["Import Test Customer"]
     assert bal(client, admin, ref["account_id"]) == before, "validation must not write anything"
     r = execute(client, admin, b["id"], "create").json()
@@ -156,7 +159,7 @@ def test_revenue_import_modes_and_ledger(client, admin, ref):
     assert execute(client, admin, b["id"], "create").status_code == 409
 
     # Same file again: everything is recognised as existing.
-    again = upload(client, admin, "revenue", xlsx("revenue", rows)).json()
+    again = upload(client, admin, "revenue", original).json()
     assert again["summary"]["existing_records"] == 3 and again["summary"]["same_file_imported_before"]["batch_id"] == b["id"]
     r = execute(client, admin, again["id"], "skip_duplicates").json()
     assert r["skipped_count"] == 3 and r["created_count"] == 0

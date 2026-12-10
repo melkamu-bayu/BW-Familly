@@ -51,7 +51,8 @@ def get_current_user(
         if row is None:
             raise credentials_error
         request.state.session_id = session_uuid
-        _touch(row, sessions)
+        if request.headers.get(sessions.BACKGROUND_HEADER) != "1":   # polling is not user activity
+            _touch(row, sessions)
     role = db.get(Role, user.role_id)
     actor_var.set(Actor(id=user.id, name=user.full_name, role=role.name if role else None))
     return user

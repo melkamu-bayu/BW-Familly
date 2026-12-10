@@ -185,3 +185,86 @@ def test_describe_device_never_guesses():
     app = describe_device("BWFamilyAssetManager (Android)")
     assert app["client"] == "BW Family mobile app" and app["os"] == "Android" and app["device_type"] == "Mobile app"
     assert describe_device("Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")["os"] == "Android 14"
+
+
+# ---------------------------------------------------------------- idle timeout
+
+def _set_last_activity(session_id: str, minutes_ago: int):
+    from sqlalchemy import create_engine, text
+
+    from tests.conftest import TEST_DB
+    engine = create_engine(TEST_DB)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE refresh_tokens SET last_used_at = now() - make_interval(mins => :m) WHERE session_id = :s"),
+                     {"m": minutes_ago, "s": session_id})
+    engine.dispose()
+
+
+def _last_activity(session_id: str):
+    from sqlalchemy import create_engine, text
+
+    from tests.conftest import TEST_DB
+    engine = create_engine(TEST_DB)
+    with engine.connect() as conn:
+        v = conn.execute(text("SELECT extract(epoch FROM now() - max(last_used_at)) FROM refresh_tokens WHERE session_id = :s AND NOT revoked"),
+                         {"s": session_id}).scalar()
+    engine.dispose()
+    return float(v)
+
+
+def test_idle_limit_is_published(client, three_devices):
+    _, d = three_devices
+    assert client.get("/api/v1/auth/me", headers=d["laptop"][0]).json()["idle_timeout_minutes"] == 15
+    assert client.post("/api/v1/auth/activity", headers=d["laptop"][0]).json() == {"idle_timeout_minutes": 15}
+
+
+def test_idle_session_is_signed_out_on_the_server(client, admin, three_devices):
+    user, d = three_devices
+    sid = _sessions(client, d["phone"][0])["current_session_id"]
+    _set_last_activity(sid, 16)
+    assert client.get("/api/v1/auth/me", headers=d["phone"][0]).status_code == 401
+    r = client.post("/api/v1/auth/refresh", json={"refresh_token": d["phone"][1]["refresh_token"]})
+    assert r.status_code == 401 and "inactivity" in r.json()["detail"]
+    assert sid not in {i["id"] for i in _sessions(client, d["laptop"][0])["items"]}
+    assert client.get("/api/v1/auth/me", headers=d["laptop"][0]).status_code == 200, "other sessions are not affected"
+    logs = client.get("/api/v1/audit-logs", headers=admin, params={"entity_id": sid, "per_page": 20}).json()["items"]
+    assert any(a["action"] == "idle_timeout" and a["module"] == "auth" for a in logs)
+
+
+def test_just_under_the_limit_is_still_signed_in(client, three_devices):
+    _, d = three_devices
+    sid = _sessions(client, d["app"][0])["current_session_id"]
+    _set_last_activity(sid, 14)
+    assert client.get("/api/v1/auth/me", headers=d["app"][0]).status_code == 200
+    assert _last_activity(sid) < 30, "a user request counts as activity"
+
+
+def test_background_polling_and_token_refresh_are_not_activity(client, three_devices):
+    _, d = three_devices
+    sid = _sessions(client, d["laptop"][0])["current_session_id"]
+    _set_last_activity(sid, 5)
+    assert client.get("/api/v1/auth/sessions", headers={**d["laptop"][0], "X-Background-Request": "1"}).status_code == 200
+    assert _last_activity(sid) > 290
+    r = client.post("/api/v1/auth/refresh", json={"refresh_token": d["laptop"][1]["refresh_token"]})
+    assert r.status_code == 200
+    assert _last_activity(sid) > 290, "refreshing tokens does not reset the idle clock"
+    # an activity heartbeat does
+    assert client.post("/api/v1/auth/activity", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).status_code == 200
+    assert _last_activity(sid) < 30
+
+
+def test_background_polling_cannot_keep_an_idle_session_alive(client, three_devices):
+    _, d = three_devices
+    sid = _sessions(client, d["laptop"][0])["current_session_id"]
+    _set_last_activity(sid, 16)
+    r = client.get("/api/v1/notifications", headers={**d["laptop"][0], "X-Background-Request": "1"})
+    assert r.status_code == 401
+
+
+def test_idle_sign_out_by_the_app_is_audited(client, admin, three_devices):
+    _, d = three_devices
+    sid = _sessions(client, d["phone"][0])["current_session_id"]
+    assert client.post("/api/v1/auth/logout", json={"refresh_token": d["phone"][1]["refresh_token"], "reason": "idle"}).status_code == 204
+    logs = client.get("/api/v1/audit-logs", headers=admin, params={"entity_id": sid, "per_page": 20}).json()["items"]
+    assert any(a["action"] == "idle_logout" for a in logs)
+    assert client.post("/api/v1/auth/logout", json={"refresh_token": "x", "reason": "sideways"}).status_code == 422
