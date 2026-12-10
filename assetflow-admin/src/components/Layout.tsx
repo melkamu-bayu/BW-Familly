@@ -74,6 +74,12 @@ export function Layout() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
 
   const unread = useQuery({
     queryKey: ['notifications', 'unread'],
@@ -117,11 +123,12 @@ export function Layout() {
           <button className="btn btn-sm" style={{ marginTop: 10, width: '100%' }} onClick={logout}>Sign out</button>
         </div>
       </aside>
+      {open && <button type="button" className="drawer-backdrop" aria-label="Close menu" onClick={() => setOpen(false)} />}
       <div className="main">
         <header className="topbar">
-          <button className="btn btn-ghost icon-btn menu-btn" aria-label="Open menu" onClick={() => setOpen((o) => !o)}>☰</button>
+          <button className="btn btn-ghost icon-btn menu-btn" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>☰</button>
           <div className="spacer" />
-          <span className="muted">{user?.email}</span>
+          <span className="muted who-email">{user?.email}</span>
         </header>
         <main className="content">
           <Outlet />
