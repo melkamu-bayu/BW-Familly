@@ -76,3 +76,10 @@ class RefreshToken(Base, UUIDPKMixin, TimestampMixin):
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
     replaced_by_jti: Mapped[str | None] = mapped_column(String(64), nullable=True)
     expires_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # One sign-in = one session; the id is carried across rotations and is the
+    # `sid` claim of access tokens, so revoking a session cuts its access at once.
+    session_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    session_started_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)

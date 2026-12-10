@@ -37,14 +37,12 @@ def _new_asset(client, admin, category="VEHICLES"):
 
 # ---------------------------------------------------------------- migration / seed
 
-def test_gold_mining_project_is_preserved_as_a_venture(client, admin):
+def test_gold_mining_business_exists(client, admin):
     ventures = client.get(V, headers=admin).json()
     gold = [v for v in ventures if v["business_type"] == "Gold Mining"]
-    assert len(gold) == 1 and gold[0]["project_id"], "existing project must be linked, not converted"
-    detail = client.get(f"{V}/{gold[0]['id']}", headers=admin).json()
-    assert detail["project"] is not None
-    # existing Gold Mining project endpoints still work
-    assert client.get("/api/v1/projects/gold-mining", headers=admin).status_code == 200
+    assert len(gold) == 1 and gold[0]["name"] == "Gold Mining Project"
+    # the retired project ledger has no endpoints; the business stays
+    assert client.get("/api/v1/projects/gold-mining", headers=admin).status_code == 404
     cats = {c["code"]: c["name"] for c in client.get(f"{V}/assets/available", headers=admin).json()["categories"]}
     assert {"VEHICLES", "MACHINES", "EQUIPMENT", "ELECTRONICS", "FURNITURE", "OTHER_ASSETS", "RENTAL_HOUSES"} <= set(cats)
 
@@ -76,16 +74,13 @@ def test_business_types_are_configurable_without_code(client, admin):
 
 def test_only_super_admin_manages_ventures(client, admin, make_user):
     venture = _new_venture(client, admin)
-    for role in ("manager", "accountant"):
+    for role in ("manager", "accountant", "staff", "viewer"):
         h, _ = make_user(role)
         assert client.get(V, headers=h).status_code == 200
         assert client.get(f"{V}/{venture['id']}", headers=h).status_code == 200
         assert client.post(f"{V}/types", headers=h, json={"name": "Nope " + role}).status_code == 403
         assert client.patch(f"{V}/{venture['id']}", headers=h, json={"name": "Hacked"}).status_code == 403
         assert client.post(f"{V}/{venture['id']}/assets", headers=h, json={"asset_ids": [str(uuid.uuid4())]}).status_code == 403
-    for role in ("staff", "viewer"):
-        h, _ = make_user(role)
-        assert client.get(V, headers=h).status_code == 403
     denied = _audit(client, admin, result="denied", module="business_ventures")
     assert denied, "refused venture changes must be recorded"
 

@@ -71,7 +71,7 @@ def profit_loss_by_asset(
     current_user: User = Depends(require_permission("reports", "read")),
 ):
     """P&L for every individual asset -- the six vehicles, two houses, the shop,
-    and the Gold-Mining Project (Section 14 'By Asset')."""
+    and Business Ventures (Section 14 'By Asset')."""
     units = db.execute(select(BusinessUnit).where(BusinessUnit.deleted_at.is_(None))).scalars().all()
     lines = []
     for unit in units:

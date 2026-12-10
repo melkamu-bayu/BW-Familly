@@ -8,7 +8,7 @@ from tests.conftest import ADMIN_EMAIL, STRONG_PASSWORD, auth, login
 def test_health_and_readiness(client):
     assert client.get("/health").json()["status"] == "ok"
     ready = client.get("/health/ready").json()
-    assert ready["status"] == "ready" and ready["schema_revision"] == "0006"
+    assert ready["status"] == "ready" and ready["schema_revision"] == "0007"
 
 
 def test_security_headers_present(client):
@@ -118,10 +118,15 @@ def test_change_password_policy_and_session_revocation(client, make_user):
     weak = client.post("/api/v1/auth/change-password", headers=headers,
                        json={"current_password": STRONG_PASSWORD, "new_password": "short"})
     assert weak.status_code == 422
+    other = login(client, user["email"], STRONG_PASSWORD)   # a second device
     ok = client.post("/api/v1/auth/change-password", headers=headers,
                      json={"current_password": STRONG_PASSWORD, "new_password": "Another-Strong-Pass-1"})
     assert ok.status_code == 204
-    assert client.post("/api/v1/auth/refresh", json={"refresh_token": user["refresh_token"]}).status_code == 401
+    # every other sign-in ends at once; the device that changed the password stays signed in
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": other["refresh_token"]}).status_code == 401
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {other['access_token']}"}).status_code == 401
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": user["refresh_token"]}).status_code == 200
     assert login(client, user["email"], "Another-Strong-Pass-1")["access_token"]
 
 
