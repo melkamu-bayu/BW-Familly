@@ -268,3 +268,14 @@ def test_idle_sign_out_by_the_app_is_audited(client, admin, three_devices):
     logs = client.get("/api/v1/audit-logs", headers=admin, params={"entity_id": sid, "per_page": 20}).json()["items"]
     assert any(a["action"] == "idle_logout" for a in logs)
     assert client.post("/api/v1/auth/logout", json={"refresh_token": "x", "reason": "sideways"}).status_code == 422
+
+
+def test_cors_allows_the_background_header(client):
+    """The admin site may run on another origin; its polling sends X-Background-Request."""
+    from app.core.config import settings
+    origin = settings.CORS_ORIGINS[0] if settings.CORS_ORIGINS else "http://127.0.0.1:4173"
+    r = client.options("/api/v1/auth/sessions", headers={
+        "Origin": origin, "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "authorization,x-background-request"})
+    assert r.status_code == 200, r.text
+    assert "x-background-request" in r.headers.get("access-control-allow-headers", "").lower()
