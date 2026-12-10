@@ -386,8 +386,8 @@ def update_venture(venture_id: uuid.UUID, body: VenturePatch, db: Session = Depe
         setattr(v, k, val)
     v.updated_at = _now()
     unit = db.get(BusinessUnit, v.business_unit_id)
-    if "name" in changed and unit.unit_type == "venture":
-        unit.name = v.name   # keep the finance label in step (project units keep their own name)
+    if "name" in changed and unit.unit_type in ("venture", "project"):
+        unit.name = v.name   # keep the label used in Revenue & Expenses and reports in step
     if "status" in changed and unit.unit_type == "venture":
         unit.status = v.status
     action = "update"

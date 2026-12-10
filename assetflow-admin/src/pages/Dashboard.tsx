@@ -129,14 +129,14 @@ export default function Dashboard() {
             <div className="card">
               <div className="card-header"><h2>Low stock</h2></div>
               {lowStock.data?.length ? (
-                <table className="table">
+                <div className="table-wrap"><table className="table">
                   <thead><tr><th>Product</th><th className="num">On hand</th><th className="num">Minimum</th></tr></thead>
                   <tbody>
                     {lowStock.data.slice(0, 6).map((p) => (
                       <tr key={p.id}><td>{p.name}</td><td className="num neg">{num(p.current_quantity)} {p.unit}</td><td className="num">{num(p.min_stock_level)}</td></tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               ) : <Empty title="All products are above their minimum level" />}
             </div>
           )}

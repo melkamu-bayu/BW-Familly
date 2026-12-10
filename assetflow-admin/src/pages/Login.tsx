@@ -41,10 +41,10 @@ export default function Login() {
           <strong>BW Family Asset Manager</strong>
         </div>
         <div>
-          <h1>Run every vehicle, house, shop and project from one console.</h1>
+          <h1>Run every vehicle, house, shop and business venture from one console.</h1>
           <ul>
             <li>Live revenue, expenses and account balances</li>
-            <li>Fleet, rental, inventory and project performance</li>
+            <li>Fleet, rental, inventory and business venture performance</li>
             <li>Role-based access with a full audit trail</li>
           </ul>
         </div>

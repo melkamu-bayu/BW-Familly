@@ -154,25 +154,25 @@ function Overview() {
                 ) : <Empty title="No business-line activity recorded" />}
               </Card>
               <Card title="Health score components" sub={d.health.method}>
-                <table className="table"><tbody>{d.health.components.map((c: any) => (
+                <div className="table-wrap"><table className="table"><tbody>{d.health.components.map((c: any) => (
                   <tr key={c.key}><td>{c.label}<div className="muted" style={{ fontSize: 12 }}>{c.available ? c.rule : c.reason}</div></td>
-                    <td className="num">{c.weight}%</td><td className="num">{c.available ? c.score : '—'}</td></tr>))}</tbody></table>
+                    <td className="num">{c.weight}%</td><td className="num">{c.available ? c.score : '—'}</td></tr>))}</tbody></table></div>
               </Card>
             </div>
 
             <Card title="Revenue streams" sub="Last 12 complete months, by business line and revenue type">
               {d.revenue_streams.length ? (
-                <table className="table"><thead><tr><th>Business line</th><th>Revenue type</th><th className="num">Revenue</th><th className="num">Share</th></tr></thead>
+                <div className="table-wrap"><table className="table"><thead><tr><th>Business line</th><th>Revenue type</th><th className="num">Revenue</th><th className="num">Share</th></tr></thead>
                   <tbody>{d.revenue_streams.map((r: any) => <tr key={r.business_code + r.category}><td>{humanize(r.business_code)}</td><td>{humanize(r.category)}</td>
-                    <td className="num">{money(r.revenue)}</td><td className="num">{pct(r.share_pct)}</td></tr>)}</tbody></table>
+                    <td className="num">{money(r.revenue)}</td><td className="num">{pct(r.share_pct)}</td></tr>)}</tbody></table></div>
               ) : <Empty title="No revenue recorded in the last 12 months" />}
             </Card>
 
             <Card title="Targets vs actual" sub="Set targets in the Growth planner tab">
               {d.targets.length ? (
-                <table className="table"><thead><tr><th>Period</th><th>Metric</th><th>Business</th><th className="num">Target</th><th className="num">Actual</th><th className="num">Achieved</th></tr></thead>
+                <div className="table-wrap"><table className="table"><thead><tr><th>Period</th><th>Metric</th><th>Business</th><th className="num">Target</th><th className="num">Actual</th><th className="num">Achieved</th></tr></thead>
                   <tbody>{d.targets.map((t: any) => <tr key={t.id}><td>{t.period}{!t.complete && <span className="muted"> (in progress)</span>}</td><td>{humanize(t.metric)}</td><td>{humanize(t.business_code)}</td>
-                    <td className="num">{money(t.target)}</td><td className="num">{money(t.actual)}</td><td className="num">{pct(t.achievement_pct)}</td></tr>)}</tbody></table>
+                    <td className="num">{money(t.target)}</td><td className="num">{money(t.actual)}</td><td className="num">{pct(t.achievement_pct)}</td></tr>)}</tbody></table></div>
               ) : <Empty title="No targets set" />}
             </Card>
             <p className="muted" style={{ fontSize: 12 }}>Definitions: {Object.entries(d.definitions).map(([k, v]) => `${humanize(k)} = ${v}`).join('; ')}. Engine {d.engine_version}.</p>
@@ -231,7 +231,7 @@ function Forecasts() {
       <div className="filters" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
         <Field label="Horizon">{(id) => <select id={id} className="input" value={horizon} onChange={(e) => setHorizon(Number(e.target.value))}>{[3, 6, 12, 24].map((h) => <option key={h} value={h}>{h} months</option>)}</select>}</Field>
         <Field label="Business line">{(id) => <select id={id} className="input" value={scope} onChange={(e) => setScope(e.target.value)}>
-          {['ALL', 'VEHICLES', 'MACHINES', 'RENTAL_HOUSES', 'SHOP', 'PROJECT'].map((c) => <option key={c} value={c}>{c === 'ALL' ? 'Whole business' : humanize(c)}</option>)}</select>}</Field>
+          {['ALL', 'VEHICLES', 'MACHINES', 'RENTAL_HOUSES', 'SHOP', 'PROJECT'].map((c) => <option key={c} value={c}>{c === 'ALL' ? 'Whole business' : c === 'PROJECT' ? 'Business Ventures' : humanize(c)}</option>)}</select>}</Field>
       </div>
       <Query q={q}>
         {(d) => (
@@ -444,8 +444,8 @@ function Planner() {
               </div>
             ))}
             <Card title="Timeline, risks and success indicators">
-              <table className="table"><thead><tr><th>Initiative</th><th className="num">Start month</th><th className="num">Benefit from month</th></tr></thead>
-                <tbody>{p.timeline.map((t: any) => <tr key={t.initiative}><td>{t.initiative}</td><td className="num">{t.start_month}</td><td className="num">{t.benefit_from_month}</td></tr>)}</tbody></table>
+              <div className="table-wrap"><table className="table"><thead><tr><th>Initiative</th><th className="num">Start month</th><th className="num">Benefit from month</th></tr></thead>
+                <tbody>{p.timeline.map((t: any) => <tr key={t.initiative}><td>{t.initiative}</td><td className="num">{t.start_month}</td><td className="num">{t.benefit_from_month}</td></tr>)}</tbody></table></div>
               <div className="grid grid-2" style={{ marginTop: 12 }}><div><strong>Risks</strong><List items={p.risks} /></div><div><strong>Success indicators</strong><List items={p.success_indicators} /></div></div>
               <p className="muted" style={{ fontSize: 12 }}>{p.disclaimer}</p>
             </Card>
@@ -473,7 +473,7 @@ function TargetForm() {
       <form onSubmit={(e) => { e.preventDefault(); save.mutate(); }} style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
         <Field label="Month">{(id) => <input id={id} className="input" type="month" value={f.period_month} onChange={(e) => setF({ ...f, period_month: e.target.value })} />}</Field>
         <Field label="Metric">{(id) => <select id={id} className="input" value={f.metric} onChange={(e) => setF({ ...f, metric: e.target.value })}>{['revenue', 'expenses', 'net_profit', 'gross_profit'].map((m) => <option key={m} value={m}>{humanize(m)}</option>)}</select>}</Field>
-        <Field label="Business line">{(id) => <select id={id} className="input" value={f.business_code} onChange={(e) => setF({ ...f, business_code: e.target.value })}>{['ALL', 'VEHICLES', 'MACHINES', 'RENTAL_HOUSES', 'SHOP', 'PROJECT'].map((m) => <option key={m} value={m}>{humanize(m)}</option>)}</select>}</Field>
+        <Field label="Business line">{(id) => <select id={id} className="input" value={f.business_code} onChange={(e) => setF({ ...f, business_code: e.target.value })}>{['ALL', 'VEHICLES', 'MACHINES', 'RENTAL_HOUSES', 'SHOP', 'PROJECT'].map((m) => <option key={m} value={m}>{m === 'PROJECT' ? 'Business Ventures' : humanize(m)}</option>)}</select>}</Field>
         <Field label="Target (ETB)">{(id) => <input id={id} className="input" inputMode="decimal" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} />}</Field>
         <button className="btn btn-primary" disabled={!(Number(f.value) > 0) || save.isPending}>Save target</button>
       </form>

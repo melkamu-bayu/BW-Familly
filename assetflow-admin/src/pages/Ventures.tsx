@@ -188,7 +188,6 @@ function VentureDetailModal({ id, types, onClose }: { id: string; types: Busines
         <>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
             <Badge value={v.business_type} tone="blue" /> <Badge value={v.status} />
-            {v.project && <Link className="btn btn-sm" to="/project" onClick={onClose}>Open gold-mining project ledger →</Link>}
             <span style={{ flex: 1 }} />
             {canManage && <button className="btn btn-sm" onClick={() => setEditing(true)}>Edit business</button>}
           </div>
@@ -215,6 +214,18 @@ function VentureDetailModal({ id, types, onClose }: { id: string; types: Busines
                   <dt>Created</dt><dd>{dateTime(v.created_at)}{v.created_by ? ` by ${v.created_by}` : ''}</dd>
                 </dl>
                 <p className="muted" style={{ fontSize: 12 }}>{v.finance.basis}. Record revenue and expenses for this business under Revenue &amp; Expenses.</p>
+                {v.legacy_ledger && (
+                  <div style={{ marginTop: 12 }}>
+                    <h3 style={{ margin: '0 0 6px' }}>Historical project ledger (read-only)</h3>
+                    <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>{v.legacy_ledger.note}</p>
+                    <DataTable rows={v.legacy_ledger.entries} rowKey={(e) => e.id} columns={[
+                      { key: 'd', header: 'Date', render: (e) => date(e.txn_date), sortValue: (e) => e.txn_date },
+                      { key: 't', header: 'Type', render: (e) => humanize(e.txn_type), sortValue: (e) => e.txn_type },
+                      { key: 'c', header: 'Category', render: (e) => humanize(e.category) || '—' },
+                      { key: 'a', header: 'Amount', render: (e) => money(e.amount), sortValue: (e) => e.amount },
+                    ]} />
+                  </div>
+                )}
               </>
             )}
             {tab === 'assets' && (

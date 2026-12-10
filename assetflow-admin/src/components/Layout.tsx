@@ -52,8 +52,6 @@ const sections: { title: string; items: NavItem[] }[] = [
       { to: '/properties', label: 'Rental Houses', icon: 'home', perm: ['properties', 'read'] },
       { to: '/shop', label: 'Shop & Inventory', icon: 'shop', perm: ['shop', 'read'] },
       { to: '/ventures', label: 'Business Ventures', icon: 'pick', perm: ['ventures', 'read'] },
-      // roles without Business Ventures access keep the direct link to the gold-mining project ledger
-      { to: '/project', label: 'Gold-Mining Project', icon: 'pick', perm: ['projects', 'read'], hideIf: ['ventures', 'read'] },
     ],
   },
   {

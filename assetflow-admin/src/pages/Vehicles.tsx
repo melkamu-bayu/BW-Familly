@@ -179,10 +179,10 @@ function VehicleDetail({ vehicle, onClose, onEdit }: { vehicle: Vehicle; onClose
         <div className="card">
           <div className="card-header"><h3>Maintenance history</h3></div>
           {maint.isLoading ? <Loading rows={2} /> : maint.data?.length ? (
-            <table className="table">
+            <div className="table-wrap"><table className="table">
               <thead><tr><th>Date</th><th>Work</th><th>Next due</th><th className="num">Cost</th></tr></thead>
               <tbody>{maint.data.map((r) => <tr key={r.id}><td>{date(r.performed_at)}</td><td>{r.description}</td><td>{date(r.next_due)}</td><td className="num">{money(r.cost)}</td></tr>)}</tbody>
-            </table>
+            </table></div>
           ) : <Empty title="No maintenance recorded" />}
           {can('vehicles', 'update') && (
             <form className="card-body form-grid" onSubmit={submitMaint} noValidate style={{ borderTop: '1px solid var(--border)' }}>

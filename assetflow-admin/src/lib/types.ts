@@ -182,26 +182,6 @@ export interface ShopDashboard {
   low_stock_count: number;
 }
 
-export interface ProjectDashboard {
-  project_id: string;
-  name: string;
-  status: string;
-  total_investment: number;
-  total_expenses: number;
-  total_revenue: number;
-  net_profit: number;
-  cash_used: number;
-  roi: number | null;
-}
-
-export interface ProjectTxn {
-  id: string;
-  txn_type: string;
-  category: string | null;
-  amount: number;
-  txn_date: string;
-}
-
 export interface Summary {
   today: { revenue: number; expense: number; net_profit: number };
   this_month: { revenue: number; expense: number; net_profit: number };
@@ -362,6 +342,8 @@ export interface VentureDetail extends VentureSummary {
   asset_history: VentureAsset[];
   finance: { revenue: number; expenses: number; net: number; basis: string };
   project: { id: string; status: string; initial_investment: number; additional_investment: number } | null;
+  /** Read-only history of the retired gold-mining project ledger (null when it holds no entries). */
+  legacy_ledger: { entries: { id: string; txn_type: string; category: string | null; amount: number; txn_date: string }[]; totals: Record<string, number>; note: string } | null;
   documents: { id: string; filename: string; content_type: string; size_bytes: number; uploaded_at: string; uploaded_by: string | null }[];
 }
 

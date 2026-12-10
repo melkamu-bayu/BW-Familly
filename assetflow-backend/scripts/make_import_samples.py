@@ -1,6 +1,6 @@
 """Writes the sample import files in docs/import-samples/ (used in docs and E2E tests).
 
-Business units 'Shops' / 'Projects' and accounts 'Main Cash' / 'Main Bank Account'
+Business units 'Shops' / 'Gold Mining Project' and accounts 'Main Cash' / 'Main Bank Account'
 are the ones created by the seed; replace them with your own names.
 Run:  PYTHONPATH=src python scripts/make_import_samples.py
 """
@@ -39,17 +39,17 @@ SAMPLES = {
         dict(invoice_number="INV-2026-0504", date="2026-11-03", customer="Walk-in customer", sku="PAINT-WHT-4L", quantity=2, unit_price=1690, payment_status="paid", payment_method="mobile_money", account="Main Cash"),
     ]),
     "revenue": ("revenue", [
-        dict(txn_date="2026-09-30", reference="RCPT-0901", category="gold_sales", description="Gold sale to NBE, September lot", customer="National Bank of Ethiopia", business_unit="Projects", account="Main Bank Account", amount=385000, payment_method="bank_transfer"),
+        dict(txn_date="2026-09-30", reference="RCPT-0901", category="gold_sales", description="Gold sale to NBE, September lot", customer="National Bank of Ethiopia", business_unit="Gold Mining Project", account="Main Bank Account", amount=385000, payment_method="bank_transfer"),
         dict(txn_date="2026-10-05", reference="RCPT-1001", category="service_income", description="Delivery service", customer="Abebe Construction", business_unit="Shops", account="Main Cash", amount=3500, payment_method="cash"),
-        dict(txn_date="2026-10-31", reference="RCPT-1002", category="gold_sales", description="Gold sale to NBE, October lot", customer="National Bank of Ethiopia", business_unit="Projects", account="Main Bank Account", amount=412500.5, payment_method="bank_transfer"),
+        dict(txn_date="2026-10-31", reference="RCPT-1002", category="gold_sales", description="Gold sale to NBE, October lot", customer="National Bank of Ethiopia", business_unit="Gold Mining Project", account="Main Bank Account", amount=412500.5, payment_method="bank_transfer"),
         dict(txn_date="2026-11-10", reference="RCPT-1101", category="other", description="Scrap metal sold", business_unit="Shops", account="Main Cash", amount=2750, payment_method="cash", notes="Old shelving"),
     ]),
     "expenses": ("expense", [
         dict(txn_date="2026-10-01", reference="PV-1001", category="rent", description="Shop rent October", supplier="Bole Properties", business_unit="Shops", account="Main Bank Account", amount=18000, payment_method="bank_transfer", invoice_number="BP-77"),
-        dict(txn_date="2026-10-03", reference="PV-1002", category="fuel", description="Generator diesel 120 L", supplier="NOC Bole station", business_unit="Projects", account="Main Cash", amount=21600, payment_method="cash"),
-        dict(txn_date="2026-10-25", reference="PV-1003", category="salary", description="Site workers October", business_unit="Projects", account="Main Bank Account", amount=96000, payment_method="bank_transfer"),
+        dict(txn_date="2026-10-03", reference="PV-1002", category="fuel", description="Generator diesel 120 L", supplier="NOC Bole station", business_unit="Gold Mining Project", account="Main Cash", amount=21600, payment_method="cash"),
+        dict(txn_date="2026-10-25", reference="PV-1003", category="salary", description="Site workers October", business_unit="Gold Mining Project", account="Main Bank Account", amount=96000, payment_method="bank_transfer"),
         dict(txn_date="2026-10-28", reference="PV-1004", category="utilities", description="Electricity", supplier="Ethiopian Electric Utility", business_unit="Shops", account="Main Cash", amount=2340.75, payment_method="mobile_money"),
-        dict(txn_date="2026-11-02", reference="PV-1101", category="maintenance", description="Water pump repair", supplier="Kality Engineering", business_unit="Projects", account="Main Cash", amount=7800, payment_method="cash", invoice_number="KE-5512"),
+        dict(txn_date="2026-11-02", reference="PV-1101", category="maintenance", description="Water pump repair", supplier="Kality Engineering", business_unit="Gold Mining Project", account="Main Cash", amount=7800, payment_method="cash", invoice_number="KE-5512"),
     ]),
     "revenue-with-errors": ("revenue", [
         dict(txn_date="2026-10-05", reference="ERR-1", category="service_income", business_unit="Shops", account="Main Cash", amount="12,5O0"),
@@ -70,7 +70,7 @@ def build(category: str, rows: list[dict]) -> bytes:
         ws.append([r.get(c.key) for c in spec.columns])
     about = wb.create_sheet("About")
     about["A1"] = f"SAMPLE {spec.title} import file for BW Family Asset Manager (fictional data)."
-    about["A2"] = "Business units 'Shops'/'Projects' and accounts 'Main Cash'/'Main Bank Account' come from the default setup; replace them with your own."
+    about["A2"] = "Business units 'Shops'/'Gold Mining Project' and accounts 'Main Cash'/'Main Bank Account' come from the default setup; replace them with your own."
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
