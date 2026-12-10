@@ -89,7 +89,7 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         select(User).where(func.lower(User.email) == payload.email.strip().lower())
     ).scalar_one_or_none()
 
-    if user is None or user.deleted_at is not None or not user.active:
+    if user is None or not user.can_authenticate:
         # Equalise timing so responses don't reveal which e-mails exist.
         verify_password(payload.password, DUMMY_PASSWORD_HASH)
         raise invalid
@@ -167,7 +167,7 @@ def refresh(payload: RefreshRequest, request: Request, db: Session = Depends(get
         raise HTTPException(status_code=401, detail="Refresh token revoked or invalid")
 
     user = db.get(User, user_id)
-    if user is None or not user.active or user.deleted_at is not None:
+    if user is None or not user.can_authenticate:
         raise HTTPException(status_code=401, detail="User not found or inactive")
 
     stored.revoked = True

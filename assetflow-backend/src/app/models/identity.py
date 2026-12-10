@@ -50,7 +50,17 @@ class User(Base, UUIDPKMixin, TimestampMixin, SoftDeleteMixin):
     pin_locked_until: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     password_changed_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    role: Mapped["Role"] = relationship(back_populates="users")
+    # Account administration (migration 0006). A suspended or deleted account
+    # cannot authenticate; deletion is soft so history keeps its identity.
+    suspended_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    suspension_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    deleted_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+
+    role: Mapped["Role"] = relationship(back_populates="users", foreign_keys=[role_id])
+
+    @property
+    def can_authenticate(self) -> bool:
+        return bool(self.active) and self.deleted_at is None and self.suspended_at is None
 
 
 class RefreshToken(Base, UUIDPKMixin, TimestampMixin):

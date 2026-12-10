@@ -12,7 +12,7 @@ test('API health, readiness and docs', async ({ request }) => {
   expect(health.status()).toBe(200);
   expect(await health.json()).toMatchObject({ status: 'ok', environment: 'production', version: '1.1.0' });
   const ready = await request.get(`${API}/health/ready`);
-  expect(await ready.json()).toMatchObject({ status: 'ready', database: 'ok', schema_revision: '0005' });
+  expect(await ready.json()).toMatchObject({ status: 'ready', database: 'ok', schema_revision: '0006' });
   expect(health.headers()['x-content-type-options']).toBe('nosniff');
   expect((await request.get(`${API}/openapi.json`)).status()).toBe(200);
 });

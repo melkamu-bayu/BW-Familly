@@ -10,6 +10,7 @@ Seeds the database with:
 Run with:  python -m app.seed
 """
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 
 from app.core.config import settings
 from app.core.database import SessionLocal
@@ -52,7 +53,7 @@ ROLE_PERMISSIONS = {
         ("audit", "read"),
         ("notifications", "generate"),
         ("intelligence", "read"), ("intelligence", "generate"),
-        ("imports", "create"),
+        ("imports", "create"), ("ventures", "read"),
         *[(r, a) for r in DOMAIN_RESOURCES for a in ("create", "read", "update")],
     ],
     "accountant": [
@@ -62,7 +63,7 @@ ROLE_PERMISSIONS = {
         ("reports", "read"),
         ("audit", "read"),
         ("intelligence", "read"),
-        ("imports", "create"),
+        ("imports", "create"), ("ventures", "read"),
         *[(r, "read") for r in DOMAIN_RESOURCES],
     ],
     "staff": [
@@ -142,7 +143,11 @@ def seed(db: Session) -> None:
         ("MACHINES", "Machines"),
         ("RENTAL_HOUSES", "Houses"),
         ("SHOP", "Shops"),
-        ("PROJECT", "Projects"),
+        ("PROJECT", "Business Ventures"),
+        ("EQUIPMENT", "Equipment"),
+        ("ELECTRONICS", "Electronics"),
+        ("FURNITURE", "Furniture"),
+        ("OTHER_ASSETS", "Other assets"),
     ]:
         cat = db.query(BusinessCategory).filter(BusinessCategory.code == code).one_or_none()
         if cat is None:
@@ -199,6 +204,27 @@ def seed(db: Session) -> None:
         db.add(project_unit)
         db.flush()
         db.add(Project(business_unit_id=project_unit.id, status="planning"))
+
+    # --- Business Ventures: link the project(s) to a Gold Mining venture ---
+    from app.models.ventures import BusinessType, BusinessVenture
+    # Only acts on a project that has no venture yet, so admin edits (e.g. a
+    # renamed business type) are never undone on the next boot.
+    for project in db.query(Project).all():
+        exists = db.query(BusinessVenture).filter(
+            (BusinessVenture.project_id == project.id) | (BusinessVenture.business_unit_id == project.business_unit_id)).first()
+        if exists is None:
+            gold = db.query(BusinessType).filter(func.lower(BusinessType.name) == "gold mining").one_or_none()
+            if gold is None:
+                gold = BusinessType(name="Gold Mining", description="Artisanal and small-scale gold mining and processing.", sort_order=10)
+                db.add(gold)
+                db.flush()
+            unit = db.get(BusinessUnit, project.business_unit_id)
+            db.add(BusinessVenture(
+                business_unit_id=project.business_unit_id, project_id=project.id, business_type_id=gold.id,
+                name="Gold Mining Project" if unit.name in ("Projects", "Project") else unit.name,
+                description="Existing gold-mining project. Its transactions are recorded in the project ledger.",
+                status="active"))
+            db.flush()
 
     db.commit()
     print("Seed complete.")

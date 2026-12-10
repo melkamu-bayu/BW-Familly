@@ -4,6 +4,8 @@ import uuid
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.audit_context import actor_var, client_ip, client_ip_var, request_id_var
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
@@ -49,8 +51,11 @@ async def security_headers(request: Request, call_next):
         configured = getattr(env, "ENVIRONMENT", None)
         if configured and settings.ENVIRONMENT != str(configured):
             settings.ENVIRONMENT = str(configured)
-    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+    request_id = (request.headers.get("x-request-id") or uuid.uuid4().hex)[:64]
     request.state.request_id = request_id
+    request_id_var.set(request_id)
+    client_ip_var.set(client_ip(request))
+    actor_var.set(None)
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
     response.headers.setdefault("X-Content-Type-Options", "nosniff")

@@ -1,5 +1,7 @@
 import uuid
 
+from app.core.audit_context import Actor, actor_var
+
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
@@ -32,8 +34,10 @@ def get_current_user(
         raise credentials_error
 
     user = db.get(User, user_id)
-    if user is None or not user.active or user.deleted_at is not None:
+    if user is None or not user.can_authenticate:
         raise credentials_error
+    role = db.get(Role, user.role_id)
+    actor_var.set(Actor(id=user.id, name=user.full_name, role=role.name if role else None))
     return user
 
 

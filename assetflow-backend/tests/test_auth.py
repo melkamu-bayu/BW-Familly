@@ -8,7 +8,7 @@ from tests.conftest import ADMIN_EMAIL, STRONG_PASSWORD, auth, login
 def test_health_and_readiness(client):
     assert client.get("/health").json()["status"] == "ok"
     ready = client.get("/health/ready").json()
-    assert ready["status"] == "ready" and ready["schema_revision"] == "0005"
+    assert ready["status"] == "ready" and ready["schema_revision"] == "0006"
 
 
 def test_security_headers_present(client):
