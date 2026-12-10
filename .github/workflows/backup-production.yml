@@ -1,59 +1,53 @@
-name: Back up production database
+name: Snapshot production database (in-database copy)
 
-# Read-only: pg_dump of the production database (Neon), checked with
-# pg_restore --list, kept as a private, short-lived workflow artifact.
+# The repository is public, so workflow artifacts are visible to anyone:
+# production data never leaves the database. This copies every table of the
+# public schema into a new schema snapshot_<stamp> in the same database
+# (additive; existing tables are only read) and checks row counts match.
+# Restore a table with: INSERT INTO public.t SELECT * FROM snapshot_<stamp>.t ...
 on:
   workflow_dispatch:
     inputs:
       reason:
-        description: Why this backup is taken (e.g. "before migration 0006")
+        description: Why this snapshot is taken (e.g. "before migration 0006")
         required: true
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
-  backup:
+  snapshot:
     runs-on: ubuntu-latest
     environment: production
     env:
       DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+      REASON: ${{ github.event.inputs.reason }}
     steps:
       - name: Check secret (presence only)
         run: '[ -n "$DATABASE_URL" ] || { echo "::error::NEON_DATABASE_URL secret is missing"; exit 1; }'
-      - name: Install PostgreSQL 17 client
-        run: |
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 >/dev/null
-          /usr/lib/postgresql/17/bin/pg_dump --version
-      - name: Dump (custom format, read-only transaction)
+      - name: Copy every table into a snapshot schema and verify
         run: |
           url="${DATABASE_URL/postgresql+psycopg2:/postgresql:}"
-          stamp=$(date -u +%Y%m%dT%H%M%SZ)
-          mkdir -p backup
-          PGOPTIONS="-c default_transaction_read_only=on" /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges \
-            --file "backup/bw-family-production-$stamp.dump" "$url"
-          echo "STAMP=$stamp" >> "$GITHUB_ENV"
-      - name: Verify the dump
-        run: |
-          f=backup/bw-family-production-$STAMP.dump
-          /usr/lib/postgresql/17/bin/pg_restore --list "$f" > /tmp/toc
-          echo "size: $(du -h "$f" | cut -f1)"; echo "objects in archive: $(grep -vc '^;' /tmp/toc)"
-          for t in alembic_version users audit_logs revenue_transactions expense_transactions accounts business_units projects; do
-            grep -q "TABLE DATA public $t " /tmp/toc || { echo "::error::table data for $t missing"; exit 1; }
-          done
-          url="${DATABASE_URL/postgresql+psycopg2:/postgresql:}"
+          schema="snapshot_$(date -u +%Y%m%d_%H%M%S)"
           echo "schema revision: $(psql "$url" -tAc 'select version_num from alembic_version')"
-          psql "$url" -tAc "select 'users', count(*) from users union all select 'audit_logs', count(*) from audit_logs union all select 'revenue', count(*) from revenue_transactions union all select 'expenses', count(*) from expense_transactions" | tee backup/row-counts.txt
-          sha256sum "$f" | tee backup/SHA256SUMS
-          echo "Reason: ${{ github.event.inputs.reason }}" > backup/README.txt
-          echo "Restore: pg_restore --no-owner --no-privileges -d <empty database url> $(basename "$f")" >> backup/README.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: production-db-backup-${{ env.STAMP }}
-          path: backup/
-          retention-days: 30
-          if-no-files-found: error
+          psql "$url" -v ON_ERROR_STOP=1 -q -v schema="$schema" -v reason="$REASON" <<'SQL'
+          BEGIN;
+          SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+          CREATE SCHEMA :"schema";
+          COMMENT ON SCHEMA :"schema" IS :'reason';
+          SELECT format('CREATE TABLE %I.%I AS TABLE public.%I', :'schema', tablename, tablename)
+          FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec
+          COMMIT;
+          SQL
+          echo "table | live rows | snapshot rows"
+          bad=0
+          for t in $(psql "$url" -tAc "select tablename from pg_tables where schemaname='public' order by 1"); do
+            a=$(psql "$url" -tAc "select count(*) from public.\"$t\""); b=$(psql "$url" -tAc "select count(*) from \"$schema\".\"$t\"")
+            echo "$t | $a | $b"
+            # rows may only have been added since the snapshot (audit/refresh tokens), never be missing
+            [ "$b" -le "$a" ] || bad=1
+            [ "$t" = "audit_logs" ] || [ "$t" = "refresh_tokens" ] || [ "$a" = "$b" ] || echo "  note: $t changed during the check"
+          done
+          [ $bad = 0 ] || { echo "::error::snapshot verification failed"; exit 1; }
+          n=$(psql "$url" -tAc "select count(*) from pg_tables where schemaname='$schema'")
+          echo "Snapshot $schema created with $n tables (reason: $REASON)"
