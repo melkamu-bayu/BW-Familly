@@ -242,32 +242,6 @@ class ShopDashboard {
         lowStockCount = (j['low_stock_count'] as num?)?.toInt() ?? 0;
 }
 
-class ProjectDashboard {
-  final String name, status;
-  final double investment, expenses, revenue, netProfit;
-  final double? roi;
-  ProjectDashboard.fromJson(Map<String, dynamic> j)
-      : name = j['name'] ?? '',
-        status = j['status'] ?? '',
-        investment = toDouble(j['total_investment']),
-        expenses = toDouble(j['total_expenses']),
-        revenue = toDouble(j['total_revenue']),
-        netProfit = toDouble(j['net_profit']),
-        roi = toDoubleOrNull(j['roi']);
-}
-
-class ProjectTxn {
-  final String id, type, date;
-  final String? category;
-  final double amount;
-  ProjectTxn.fromJson(Map<String, dynamic> j)
-      : id = j['id'],
-        type = j['txn_type'] ?? '',
-        category = j['category'],
-        amount = toDouble(j['amount']),
-        date = _s(j['txn_date']) ?? '';
-}
-
 class PeriodTotals {
   final double revenue, expense, profit;
   PeriodTotals.fromJson(Map<String, dynamic>? j)
@@ -464,7 +438,7 @@ class VentureDetail extends VentureSummary {
   final List<VentureAsset> assets, history;
   final List<VentureDocument> documents;
   final double revenue, expenses, net;
-  final bool hasProject;
+  final List<LegacyLedgerEntry> legacyLedger;
   VentureDetail.fromJson(Map<String, dynamic> j)
       : description = j['description'],
         notes = j['notes'],
@@ -477,6 +451,21 @@ class VentureDetail extends VentureSummary {
         revenue = toDouble((j['finance'] as Map?)?['revenue']),
         expenses = toDouble((j['finance'] as Map?)?['expenses']),
         net = toDouble((j['finance'] as Map?)?['net']),
-        hasProject = j['project'] != null,
+        legacyLedger = (((j['legacy_ledger'] as Map?)?['entries'] as List?) ?? const [])
+            .map((e) => LegacyLedgerEntry.fromJson(e as Map<String, dynamic>))
+            .toList(),
         super.fromJson(j);
+}
+
+/// Read-only entry of the retired gold-mining project ledger.
+class LegacyLedgerEntry {
+  final String id, txnType;
+  final String? category, txnDate;
+  final double amount;
+  LegacyLedgerEntry.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        txnType = j['txn_type'] ?? '',
+        category = j['category'],
+        txnDate = _s(j['txn_date']),
+        amount = toDouble(j['amount']);
 }

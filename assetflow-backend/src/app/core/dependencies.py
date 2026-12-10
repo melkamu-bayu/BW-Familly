@@ -36,9 +36,42 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None or not user.can_authenticate:
         raise credentials_error
+    # Access tokens name their sign-in session (`sid`); a revoked, expired or
+    # signed-out session loses access at once. Tokens issued before sessions
+    # existed carry no sid and simply run out (15 minutes).
+    sid = payload.get("sid")
+    request.state.session_id = None
+    if sid is not None:
+        from app.services import sessions
+        try:
+            session_uuid = uuid.UUID(str(sid))
+        except ValueError:
+            raise credentials_error
+        row = sessions.session_is_active(db, user.id, session_uuid)
+        if row is None:
+            raise credentials_error
+        request.state.session_id = session_uuid
+        _touch(row, sessions)
     role = db.get(Role, user.role_id)
     actor_var.set(Actor(id=user.id, name=user.full_name, role=role.name if role else None))
     return user
+
+
+def _touch(row, sessions) -> None:
+    """Records last activity at most every few minutes, in its own transaction."""
+    last = row.last_used_at
+    if last is not None and last.tzinfo is None:
+        last = last.replace(tzinfo=sessions.now().tzinfo)
+    if last is not None and sessions.now() - last < sessions.TOUCH_INTERVAL:
+        return
+    from app.core.database import SessionLocal
+    from app.models.identity import RefreshToken
+    try:
+        with SessionLocal() as s:
+            s.query(RefreshToken).filter(RefreshToken.id == row.id).update({"last_used_at": sessions.now()})
+            s.commit()
+    except Exception:   # activity time is informational; never block a request on it
+        pass
 
 
 def is_super_admin(db: Session, user: User) -> bool:

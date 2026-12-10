@@ -86,9 +86,9 @@ export function Users() {
       {openId && <UserDetailModal id={openId} onClose={() => setOpenId(null)} onEdit={(u) => { setOpenId(null); setEditing(u); }} onReset={(u) => { setOpenId(null); setResetting(u); }} />}
       {showRoles && (
         <Modal wide title="Role permissions" onClose={() => setShowRoles(false)}>
-          <table className="table"><thead><tr><th>Role</th><th>Permissions</th></tr></thead><tbody>
+          <div className="table-wrap"><table className="table"><thead><tr><th>Role</th><th>Permissions</th></tr></thead><tbody>
             {roles.data?.map((r) => <tr key={r.id}><td><strong>{humanize(r.name)}</strong></td><td className="muted">{r.permissions.includes('*') ? 'Everything (super administrator)' : r.permissions.join(', ') || '—'}</td></tr>)}
-          </tbody></table>
+          </tbody></table></div>
         </Modal>
       )}
     </>
@@ -136,9 +136,9 @@ function UserDetailModal({ id, onClose, onEdit, onReset }: { id: string; onClose
           )}
           <h3 style={{ margin: '14px 0 6px' }}>Recent activity</h3>
           {!u.recent_activity.length ? <Empty title="No activity recorded" /> : (
-            <table className="table"><thead><tr><th>When</th><th>Action</th><th>Record</th><th>By</th><th>Result</th></tr></thead><tbody>
+            <div className="table-wrap"><table className="table"><thead><tr><th>When</th><th>Action</th><th>Record</th><th>By</th><th>Result</th></tr></thead><tbody>
               {u.recent_activity.map((a) => <tr key={a.id}><td>{dateTime(a.created_at)}</td><td>{humanize(a.action)}</td><td>{a.entity_name ?? humanize(a.entity_type)}</td><td>{a.actor_name ?? 'System'}</td><td><Badge value={a.result ?? 'success'} tone={a.result && a.result !== 'success' ? 'red' : 'green'} /></td></tr>)}
-            </tbody></table>
+            </tbody></table></div>
           )}
         </>
       )}
@@ -248,7 +248,8 @@ function ResetPassword({ user, onClose }: { user: AdminUser; onClose: () => void
 
 const AUDIT_MODULES = ['users', 'business_ventures', 'finance', 'assets', 'shop', 'imports', 'auth', 'audit', 'backup'];
 const AUDIT_ACTIONS = ['create', 'update', 'delete', 'activate', 'deactivate', 'suspend', 'unsuspend', 'role_change', 'revoke_sessions', 'password_reset',
-  'password_change', 'assign', 'unassign', 'transfer', 'type_change', 'close', 'document_add', 'document_remove', 'lockout', 'unlock', 'token_replay'];
+  'password_change', 'assign', 'unassign', 'transfer', 'type_change', 'close', 'document_add', 'document_remove', 'lockout', 'unlock', 'token_replay',
+  'logout', 'session_revoke', 'logout_others', 'logout_everywhere'];
 
 export function Audit() {
   const [f, setF] = useState({ q: '', module: '', entity_type: '', action: '', result: '', date_from: '', date_to: '' });
@@ -264,7 +265,7 @@ export function Audit() {
         <div className="filters">
           <Field label="Search">{(id) => <input id={id} className="input" placeholder="Record, person, action or request id" value={f.q} onChange={(e) => set('q', e.target.value)} />}</Field>
           <Field label="Module">{(id) => <select id={id} className="input" value={f.module} onChange={(e) => set('module', e.target.value)}><option value="">All</option>{AUDIT_MODULES.map((x) => <option key={x} value={x}>{humanize(x)}</option>)}</select>}</Field>
-          <Field label="Entity">{(id) => <select id={id} className="input" value={f.entity_type} onChange={(e) => set('entity_type', e.target.value)}><option value="">All</option>{['revenue_transaction', 'expense_transaction', 'account', 'account_transfer', 'vehicle', 'property', 'rental_transaction', 'purchase', 'sale', 'project', 'project_transaction', 'maintenance_record', 'user', 'business_venture', 'business_type', 'venture_asset'].map((x) => <option key={x} value={x}>{humanize(x)}</option>)}</select>}</Field>
+          <Field label="Entity">{(id) => <select id={id} className="input" value={f.entity_type} onChange={(e) => set('entity_type', e.target.value)}><option value="">All</option>{['revenue_transaction', 'expense_transaction', 'account', 'account_transfer', 'vehicle', 'property', 'rental_transaction', 'purchase', 'sale', 'project', 'project_transaction', 'maintenance_record', 'user', 'session', 'business_venture', 'business_type', 'venture_asset'].map((x) => <option key={x} value={x}>{humanize(x)}</option>)}</select>}</Field>
           <Field label="Action">{(id) => <select id={id} className="input" value={f.action} onChange={(e) => set('action', e.target.value)}><option value="">All</option>{AUDIT_ACTIONS.map((x) => <option key={x} value={x}>{humanize(x)}</option>)}</select>}</Field>
           <Field label="Result">{(id) => <select id={id} className="input" value={f.result} onChange={(e) => set('result', e.target.value)}><option value="">All</option><option value="success">Success</option><option value="denied">Denied</option><option value="failed">Failed</option></select>}</Field>
           <Field label="From">{(id) => <input id={id} type="date" className="input" value={f.date_from} onChange={(e) => set('date_from', e.target.value)} />}</Field>
@@ -346,7 +347,7 @@ export function Backup() {
         <div className="card">
           <div className="card-header"><h2>Current data</h2><span className="muted">{manifest.data && dateTime(manifest.data.generated_at)}</span></div>
           {manifest.isLoading ? <Loading /> : manifest.isError ? <ErrorState error={manifest.error} /> : (
-            <table className="table"><tbody>{Object.entries(manifest.data?.row_counts ?? {}).map(([t, n]) => <tr key={t}><td>{humanize(t)}</td><td className="num">{n}</td></tr>)}</tbody></table>
+            <div className="table-wrap"><table className="table"><tbody>{Object.entries(manifest.data?.row_counts ?? {}).map(([t, n]) => <tr key={t}><td>{humanize(t)}</td><td className="num">{n}</td></tr>)}</tbody></table></div>
           )}
         </div>
         <div className="card">
@@ -366,7 +367,8 @@ export function Backup() {
 /* ---------------- My account ---------------- */
 
 export function Profile() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const qc = useQueryClient();
   const [f, setF] = useState({ current: '', next: '', confirm: '' });
   const [err, setErr] = useState<string | null>(null);
   const toast = useToast();
@@ -379,7 +381,11 @@ export function Profile() {
     if (f.next !== f.confirm) return setErr('New passwords do not match');
     setErr(null);
     save.mutate({ current_password: f.current, new_password: f.next }, {
-      onSuccess: () => { toast('Password changed. Please sign in again.', 'success'); logout(); },
+      onSuccess: () => {
+        setF({ current: '', next: '', confirm: '' });
+        toast('Password changed. Your other devices were signed out.', 'success');
+        qc.invalidateQueries({ queryKey: ['my-sessions'] });
+      },
     });
   }
   return (
@@ -399,6 +405,109 @@ export function Profile() {
           </form>
         </div>
       </div>
+      <ActiveSessions />
     </>
+  );
+}
+
+interface MySession {
+  id: string;
+  current: boolean;
+  status: string;
+  client: string | null;
+  browser: string | null;
+  os: string | null;
+  device_type: string | null;
+  ip_address: string | null;
+  signed_in_at: string | null;
+  last_active_at: string | null;
+  expires_at: string | null;
+}
+
+/** Security & Active Sessions: the signed-in user's own sign-ins (enforced by the API). */
+function ActiveSessions() {
+  const { logout } = useAuth();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ['my-sessions'], queryFn: () => api.get<{ items: MySession[]; current_session_id: string | null }>('/auth/sessions'), refetchInterval: 60_000 });
+  const [revoking, setRevoking] = useState<MySession | null>(null);
+  const [dialog, setDialog] = useState<'others' | 'everywhere' | null>(null);
+  const revokeOne = useAction((id: string) => api.del(`/auth/sessions/${id}`), { success: 'Session signed out', invalidate: [['my-sessions']] });
+  const revokeOthers = useAction(() => api.post<{ sessions_ended: number }>('/auth/sessions/revoke-others'), { invalidate: [['my-sessions']] });
+  const revokeAll = useAction(() => api.post<{ sessions_ended: number }>('/auth/sessions/revoke-all'));
+  const items = q.data?.items ?? [];
+  const others = items.filter((s) => !s.current);
+  const describe = (s: MySession) => s.client ?? 'Unknown device';
+  return (
+    <section className="card" style={{ marginTop: 16 }} aria-labelledby="sessions-title">
+      <div className="card-header">
+        <div>
+          <h2 id="sessions-title">Security &amp; Active Sessions</h2>
+          <div className="muted" style={{ fontSize: 13 }}>Where your account is signed in. Signing a session out ends its access immediately.</div>
+        </div>
+        <div className="actions">
+          <button className="btn btn-sm" onClick={() => q.refetch()} disabled={q.isFetching}>{q.isFetching ? <span className="spinner" /> : 'Refresh'}</button>
+          <button className="btn btn-sm" disabled={!others.length || revokeOthers.isPending} onClick={() => setDialog('others')}>Log Out All Other Devices</button>
+          <button className="btn btn-sm btn-danger" disabled={revokeAll.isPending} onClick={() => setDialog('everywhere')}>Log Out Everywhere</button>
+        </div>
+      </div>
+      <div className="card-body">
+        {q.isLoading ? <Loading rows={3} /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !items.length ? (
+          <Empty title="No active sessions found">Sign out and sign in again to start a tracked session.</Empty>
+        ) : (
+          <ul className="session-list">
+            {items.map((s) => (
+              <li key={s.id} className={`session${s.current ? ' current' : ''}`} data-testid={s.current ? 'current-session' : 'session'}>
+                <div className="session-main">
+                  <div className="session-title">
+                    <strong>{describe(s)}</strong>
+                    {s.current && <span className="badge green">This device</span>}
+                    <Badge value={s.status} />
+                  </div>
+                  <dl className="session-meta">
+                    {s.device_type && <><dt>Device</dt><dd>{s.device_type}</dd></>}
+                    {s.ip_address && <><dt>IP address</dt><dd className="code">{s.ip_address}</dd></>}
+                    <dt>Signed in</dt><dd>{dateTime(s.signed_in_at)}</dd>
+                    <dt>Last active</dt><dd>{dateTime(s.last_active_at)}</dd>
+                  </dl>
+                </div>
+                {!s.current && (
+                  <button className="btn btn-sm" aria-label={`Sign out ${describe(s)} (signed in ${dateTime(s.signed_in_at)})`}
+                    disabled={revokeOne.isPending} onClick={() => setRevoking(s)}>Sign out</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {!q.isLoading && q.data && q.data.current_session_id === null && (
+          <p className="muted" style={{ fontSize: 13 }}>This browser signed in before session tracking was added. Sign out and in again to identify it here.</p>
+        )}
+      </div>
+      {revoking && (
+        <ConfirmDialog title="Sign out this session?" confirmLabel="Sign out session" danger busy={revokeOne.isPending}
+          onCancel={() => setRevoking(null)} onConfirm={() => revokeOne.mutate(revoking.id, { onSuccess: () => setRevoking(null), onError: (e) => { toast(errorText(e) ?? 'Could not sign out that session', 'error'); setRevoking(null); q.refetch(); } })}
+          message={<>
+            <p style={{ marginTop: 0 }}><strong>{describe(revoking)}</strong>{revoking.ip_address ? ` (${revoking.ip_address})` : ''}, signed in {dateTime(revoking.signed_in_at)}, last active {dateTime(revoking.last_active_at)}.</p>
+            <p style={{ marginBottom: 0 }}>That device loses access at once and must sign in again. This device stays signed in.</p>
+          </>} />
+      )}
+      {dialog === 'others' && (
+        <ConfirmDialog title="Log out all other devices?" confirmLabel="Log Out All Other Devices" danger busy={revokeOthers.isPending}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => revokeOthers.mutate(undefined, {
+            onSuccess: (r) => { toast(`${r.sessions_ended} other session(s) signed out`, 'success'); setDialog(null); },
+            onError: (e) => { toast(errorText(e) ?? 'Could not sign out other devices', 'error'); setDialog(null); },
+          })}
+          message={`${others.length} other session(s) will be signed out immediately. You stay signed in on this device.`} />
+      )}
+      {dialog === 'everywhere' && (
+        <ConfirmDialog title="Log out everywhere?" confirmLabel="Log Out Everywhere" danger busy={revokeAll.isPending}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => revokeAll.mutate(undefined, {
+            onSuccess: async () => { setDialog(null); toast('Signed out on every device', 'success'); await logout(); },
+            onError: (e) => { toast(errorText(e) ?? 'Could not sign out everywhere', 'error'); setDialog(null); },
+          })}
+          message="Every session, including this one, is signed out immediately. You will need to sign in again." />
+      )}
+    </section>
   );
 }

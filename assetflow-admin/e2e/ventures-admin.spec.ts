@@ -8,16 +8,20 @@ const ventureName = `E2E Farm ${uid()}`;
 const assetName = `E2E-GEN-${uid()}`;
 const doomedEmail = `leaver-${uid()}@example.com`;
 
-test('Business Ventures replaces the Gold-Mining nav item and keeps the gold mining project', async ({ page }) => {
+test('the retired gold-mining ledger is gone; the Gold Mining business remains', async ({ page }) => {
   await login(page);
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(nav.getByRole('link', { name: 'Gold-Mining Project' })).toHaveCount(0);
-  await nav.getByRole('link', { name: 'Business Ventures' }).click();
-  await expect(page.getByRole('heading', { name: 'Business Ventures' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: /Gold-Mining/ })).toHaveCount(0);
+  // an old bookmark lands on Business Ventures instead of the removed ledger
+  await page.goto('/project');
+  await expect(page).toHaveURL(/\/ventures$/);
+  await expect(page.getByRole('heading', { name: 'Business Ventures', level: 1 })).toBeVisible();
   await page.getByRole('cell', { name: 'Gold Mining Project' }).click();
   const d = page.getByRole('dialog', { name: 'Gold Mining Project' });
-  await d.getByRole('link', { name: /gold-mining project ledger/ }).click();
-  await expect(page.getByRole('heading', { name: /Gold-Mining Project/ })).toBeVisible();
+  await expect(d.getByText('Gold Mining').first()).toBeVisible();
+  await expect(d.getByRole('link', { name: /ledger/i })).toHaveCount(0);
+  const r = await page.request.get(`${API}/projects/gold-mining`);
+  expect(r.status()).toBe(404);
 });
 
 test('add a business type, a business, assign an asset and upload a document', async ({ page, request }) => {

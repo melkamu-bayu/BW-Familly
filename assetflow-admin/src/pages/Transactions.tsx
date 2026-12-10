@@ -61,7 +61,7 @@ export default function Transactions() {
     <>
       <PageHeader
         title="Revenue & Expenses"
-        subtitle="Every financial entry, from the mobile app, shop, rentals and projects."
+        subtitle="Every financial entry, from the mobile app, shop, rentals and business ventures."
         actions={
           <>
             {can('imports', 'create') && <Link className="btn" to="/imports">Import from Excel</Link>}

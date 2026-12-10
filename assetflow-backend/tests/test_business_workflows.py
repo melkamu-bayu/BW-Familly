@@ -243,28 +243,34 @@ def test_rent_collection_partial_full_and_idempotent(client, admin):
     assert client.get(f"/api/v1/properties/{pid}/dashboard", headers=admin).json()["outstanding_rent"] == 0
 
 
-# ---------------- Gold-mining project ----------------
+# ---------------- Retired gold-mining project ledger ----------------
 
-def test_project_investment_is_idempotent(client, admin):
-    before = client.get("/api/v1/projects/gold-mining/dashboard", headers=admin).json()["total_investment"]
-    key = new_key()
-    for _ in range(2):
-        r = client.post("/api/v1/projects/gold-mining/transactions", headers=admin, json={
-            "txn_type": "investment", "amount": 1000, "txn_date": today(), "idempotency_key": key})
-        assert r.status_code == 201, r.text
-    after = client.get("/api/v1/projects/gold-mining/dashboard", headers=admin).json()["total_investment"]
-    assert after - before == 1000
+def test_retired_project_ledger_has_no_endpoints(client, admin):
+    for method, path in (("GET", "/api/v1/projects/gold-mining"), ("GET", "/api/v1/projects/gold-mining/dashboard"),
+                         ("GET", "/api/v1/projects/gold-mining/transactions"), ("POST", "/api/v1/projects/gold-mining/transactions"),
+                         ("PATCH", "/api/v1/projects/gold-mining/status")):
+        assert client.request(method, path, headers=admin, json={}).status_code == 404, (method, path)
 
 
-def test_project_expense_and_revenue_flow_to_accounts(client, admin):
-    acct = _new_account(client, admin, opening="5000")
-    client.post("/api/v1/projects/gold-mining/transactions", headers=admin, json={
-        "txn_type": "expense", "category": "fuel", "amount": 700, "txn_date": today(), "account_id": acct,
-        "idempotency_key": new_key()})
-    client.post("/api/v1/projects/gold-mining/transactions", headers=admin, json={
-        "txn_type": "revenue", "category": "gold_sale", "amount": 2000, "txn_date": today(), "account_id": acct,
-        "idempotency_key": new_key()})
-    assert balance(client, admin, acct) == 6300
+def test_retired_project_ledger_history_stays_readable(client, admin):
+    """Entries recorded with the old ledger are kept and shown read-only on the Gold Mining business."""
+    from sqlalchemy import create_engine, text
+
+    from tests.conftest import TEST_DB
+    gold = next(v for v in client.get("/api/v1/ventures", headers=admin).json() if v["business_type"] == "Gold Mining")
+    engine = create_engine(TEST_DB)
+    with engine.begin() as conn:   # an installation upgraded from the project ledger
+        pid = conn.execute(text("SELECT id FROM projects WHERE business_unit_id = :u"), {"u": gold["business_unit_id"]}).scalar()
+        if pid is None:
+            pid = conn.execute(text("INSERT INTO projects (business_unit_id, status) VALUES (:u, 'active') RETURNING id"),
+                               {"u": gold["business_unit_id"]}).scalar_one()
+            conn.execute(text("UPDATE business_ventures SET project_id = :p WHERE id = :v"), {"p": pid, "v": gold["id"]})
+        conn.execute(text("INSERT INTO project_transactions (project_id, txn_type, category, amount, txn_date) "
+                          "VALUES (:p, 'investment', 'equipment', 1500, CURRENT_DATE), (:p, 'expense', 'fuel', 250, CURRENT_DATE)"), {"p": pid})
+    engine.dispose()
+    ledger = client.get(f"/api/v1/ventures/{gold['id']}", headers=admin).json()["legacy_ledger"]
+    assert ledger["totals"]["investment"] >= 1500 and ledger["totals"]["expense"] >= 250
+    assert {"investment", "expense"} <= {e["txn_type"] for e in ledger["entries"]}
 
 
 # ---------------- Dashboard & reports ----------------
@@ -311,7 +317,7 @@ def test_list_filters_and_pagination(client, admin, vehicle_unit):
 def test_business_units_lookup_and_shop_history(client, admin):
     units = client.get("/api/v1/business-units", headers=admin).json()
     types = {u["unit_type"] for u in units}
-    assert {"vehicle", "property", "shop", "project"} <= types
+    assert {"vehicle", "property", "shop", "venture"} <= types
     vehicles_only = client.get("/api/v1/business-units", headers=admin, params={"unit_type": "vehicle"}).json()
     assert vehicles_only and all(u["unit_type"] == "vehicle" for u in vehicles_only)
     assert client.get("/api/v1/shop/purchases", headers=admin).status_code == 200

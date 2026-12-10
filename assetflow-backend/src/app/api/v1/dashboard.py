@@ -54,7 +54,7 @@ def business_performance(
     current_user: User = Depends(require_permission("reports", "read")),
 ):
     """Revenue/expense/profit/% contribution per top-level business category
-    (Vehicles, Rental Houses, Construction Materials Shop, Gold-Mining Project).
+    (Vehicles, Rental Houses, Construction Materials Shop, Business Ventures).
 
     Two aggregated GROUP BY queries instead of the previous per-business-unit
     loop -- the old version fired one total_revenue()/total_expense() call

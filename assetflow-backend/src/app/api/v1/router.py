@@ -9,7 +9,6 @@ from app.api.v1 import (
     vehicles,
     properties,
     shop,
-    projects,
     reports,
     analytics,
     sync,
@@ -32,7 +31,6 @@ api_router.include_router(dashboard.router)
 api_router.include_router(vehicles.router)
 api_router.include_router(properties.router)
 api_router.include_router(shop.router)
-api_router.include_router(projects.router)
 api_router.include_router(reports.router)
 api_router.include_router(analytics.router)
 api_router.include_router(sync.router)

@@ -21,7 +21,9 @@ actor_var: ContextVar[Actor | None] = ContextVar("audit_actor", default=None)
 def client_ip(request) -> str | None:
     fwd = request.headers.get("x-forwarded-for")
     if fwd:
-        return fwd.split(",")[0].strip()[:64]
+        # The right-most entry is the one added by our reverse proxy; entries to
+        # its left are supplied by the client and can be forged.
+        return fwd.split(",")[-1].strip()[:64]
     real = request.headers.get("x-real-ip")
     if real:
         return real.strip()[:64]

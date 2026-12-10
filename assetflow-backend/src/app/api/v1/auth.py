@@ -34,6 +34,7 @@ from app.schemas.security import (
     PinVerifyRequest,
     SessionUnlockResponse,
 )
+from app.services import sessions
 from app.services.audit_service import log_action
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -53,16 +54,25 @@ def _aware(value: datetime | None) -> datetime | None:
     return value
 
 
-def _issue_tokens(db: Session, user: User, request: Request) -> TokenResponse:
+def _issue_tokens(db: Session, user: User, request: Request, *, session_id: uuid.UUID | None = None,
+                  started_at: datetime | None = None) -> TokenResponse:
+    """New session (sign-in) when session_id is None, otherwise the next token of that session."""
     role = db.get(Role, user.role_id)
-    access_token = create_access_token(subject=str(user.id), role=role.name if role else "", request=request)
+    sid = session_id or uuid.uuid4()
+    access_token = create_access_token(subject=str(user.id), role=role.name if role else "",
+                                       extra_claims={"sid": str(sid)}, request=request)
     jti = str(uuid.uuid4())
     refresh_token = create_refresh_token(subject=str(user.id), jti=jti, request=request)
+    now = _now()
     db.add(
         RefreshToken(
             user_id=user.id,
             jti=jti,
-            expires_at=_now() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+            expires_at=now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+            session_id=sid,
+            session_started_at=started_at or now,
+            last_used_at=now,
+            **sessions.request_meta(request),
         )
     )
     return TokenResponse(access_token=access_token, refresh_token=refresh_token)
@@ -149,8 +159,12 @@ def refresh(payload: RefreshRequest, request: Request, db: Session = Depends(get
         raise HTTPException(status_code=401, detail="Refresh token revoked or invalid")
 
     if stored.revoked:
-        # Rotated (or logged out). Treat as theft only when it was not just
-        # rotated by a concurrent request from the same client.
+        # Signed out or ended from Active Sessions: no successor exists, so this
+        # is not a replay. Refuse it without touching the user's other sessions
+        # (otherwise a revoked device refreshing would sign the user out everywhere).
+        if not stored.replaced_by_jti:
+            raise HTTPException(status_code=401, detail="Session ended. Sign in again.")
+        # Rotated: theft unless it was just rotated by a concurrent request.
         if stored.replaced_by_jti:
             successor = db.execute(
                 select(RefreshToken).where(RefreshToken.jti == stored.replaced_by_jti)
@@ -171,7 +185,8 @@ def refresh(payload: RefreshRequest, request: Request, db: Session = Depends(get
         raise HTTPException(status_code=401, detail="User not found or inactive")
 
     stored.revoked = True
-    tokens = _issue_tokens(db, user, request)
+    tokens = _issue_tokens(db, user, request, session_id=stored.session_id or stored.id,
+                           started_at=stored.session_started_at or stored.created_at)
     new_jti = decode_token(tokens.refresh_token, request=request)["jti"]
     stored.replaced_by_jti = new_jti
     db.commit()
@@ -180,14 +195,93 @@ def refresh(payload: RefreshRequest, request: Request, db: Session = Depends(get
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(payload: RefreshRequest, request: Request, db: Session = Depends(get_db)):
+    """Ends this sign-in on the server: every token of its session is revoked."""
     try:
         decoded = decode_token(payload.refresh_token, request=request)
         jti = decoded.get("jti")
     except JWTError:
         return
-    if jti:
-        db.query(RefreshToken).filter(RefreshToken.jti == jti).update({"revoked": True})
-        db.commit()
+    if not jti:
+        return
+    stored = db.execute(select(RefreshToken).where(RefreshToken.jti == jti)).scalar_one_or_none()
+    if stored is None:
+        return
+    sid = stored.session_id or stored.id
+    ended = sessions.revoke_sessions(db, stored.user_id, only=sid) if stored.session_id else 0
+    db.query(RefreshToken).filter(RefreshToken.jti == jti).update({"revoked": True})
+    log_action(db, user_id=stored.user_id, entity_type="session", entity_id=sid, action="logout",
+               new_value={"sessions_ended": max(ended, 1)})
+    db.commit()
+
+
+# ---------------------------------------------------------------- my sessions
+
+def _current_sid(request: Request) -> uuid.UUID | None:
+    return getattr(request.state, "session_id", None)
+
+
+def _session_out(row: RefreshToken, current: uuid.UUID | None) -> dict:
+    sid = row.session_id or row.id
+    return {
+        "id": str(sid), "current": current is not None and sid == current, "status": "active",
+        **sessions.describe_device(row.user_agent),
+        "ip_address": row.ip_address,
+        "signed_in_at": row.session_started_at or row.created_at,
+        "last_active_at": row.last_used_at or row.created_at,
+        "expires_at": row.expires_at,
+    }
+
+
+@router.get("/sessions")
+def my_sessions(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Active sign-ins of the signed-in user only. Tokens are never returned."""
+    current = _current_sid(request)
+    newest: dict = {}
+    for row in sessions.active_session_rows(db, current_user.id):
+        newest.setdefault(row.session_id, row)   # rows are newest first
+    items = sorted((_session_out(r, current) for r in newest.values()),
+                   key=lambda x: (not x["current"], -(x["last_active_at"].timestamp() if x["last_active_at"] else 0)))
+    return {"items": items, "current_session_id": str(current) if current else None}
+
+
+@router.delete("/sessions/{session_id}")
+def revoke_my_session(session_id: uuid.UUID, request: Request, current_user: User = Depends(get_current_user),
+                      db: Session = Depends(get_db)):
+    sessions.rate_limit(f"sessions:{current_user.id}")
+    if session_id == _current_sid(request):
+        raise HTTPException(status_code=400, detail="This is the session you are using. Use Log out or Log Out Everywhere instead.")
+    row = sessions.session_is_active(db, current_user.id, session_id)
+    if row is None:   # someone else's, already ended, expired or unknown: same answer
+        raise HTTPException(status_code=404, detail="Session not found or already ended")
+    device = sessions.describe_device(row.user_agent)["client"]
+    sessions.revoke_sessions(db, current_user.id, only=session_id)
+    log_action(db, user_id=current_user.id, entity_type="session", entity_id=session_id, action="session_revoke",
+               entity_name=device, new_value={"ip_address": row.ip_address, "device": device})
+    db.commit()
+    return {"revoked": True}
+
+
+@router.post("/sessions/revoke-others")
+def revoke_other_sessions(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    sessions.rate_limit(f"sessions:{current_user.id}")
+    current = _current_sid(request)
+    if current is None:
+        raise HTTPException(status_code=409, detail="Sign out and sign in again first, so this device can be kept signed in.")
+    ended = sessions.revoke_sessions(db, current_user.id, keep=current)
+    log_action(db, user_id=current_user.id, entity_type="session", entity_id=current, action="logout_others",
+               new_value={"sessions_ended": ended, "kept_session": str(current)})
+    db.commit()
+    return {"sessions_ended": ended}
+
+
+@router.post("/sessions/revoke-all")
+def revoke_all_sessions(request: Request, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    sessions.rate_limit(f"sessions:{current_user.id}")
+    ended = sessions.revoke_sessions(db, current_user.id)
+    log_action(db, user_id=current_user.id, entity_type="session", entity_id=_current_sid(request) or current_user.id,
+               action="logout_everywhere", new_value={"sessions_ended": ended})
+    db.commit()
+    return {"sessions_ended": ended}
 
 
 @router.get("/me", response_model=CurrentUser)
@@ -198,6 +292,7 @@ def me(current_user: User = Depends(get_current_user), db: Session = Depends(get
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password(
     payload: ChangePasswordRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -212,11 +307,10 @@ def change_password(
 
     current_user.password_hash = hash_password(payload.new_password)
     current_user.password_changed_at = _now()
-    db.query(RefreshToken).filter(
-        RefreshToken.user_id == current_user.id, RefreshToken.revoked.is_(False)
-    ).update({"revoked": True})
+    # Every other sign-in ends; this device stays signed in.
+    ended = sessions.revoke_sessions(db, current_user.id, keep=_current_sid(request))
     log_action(db, user_id=current_user.id, entity_type="user", entity_id=current_user.id,
-               action="password_change")
+               action="password_change", new_value={"other_sessions_ended": ended})
     db.commit()
 
 

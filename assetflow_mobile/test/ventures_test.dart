@@ -83,7 +83,9 @@ void main() {
     await pumpScreen(tester, const VentureDetailScreen(ventureId: 'v1'), api);
     expect(find.text('Gold Mining Project'), findsWidgets);
     expect(find.text('Abebe Kebede'), findsOneWidget);
-    expect(find.text('Open gold-mining project ledger'), findsOneWidget);
+    expect(find.text('Open gold-mining project ledger'), findsNothing, reason: 'the ledger screen is retired');
+    expect(find.text('Historical project ledger (read-only)'), findsOneWidget);
+    expect(find.textContaining('Investment · Equipment'), findsOneWidget);
 
     await tester.tap(find.text('Assets (2)'));
     await _pumpLong(tester);
@@ -154,19 +156,12 @@ void main() {
     expect((api.calls('POST', '/ventures/types').single.body as Map)['name'], 'Coffee Export');
   });
 
-  testWidgets('assets hub shows Business ventures instead of the project for ventures readers', (tester) async {
-    final api = _api()..on('GET /projects/gold-mining/dashboard', {'name': 'Gold', 'status': 'active', 'net_profit': 1});
-    await pumpScreen(tester, const AssetsScreen(), api, user: testUser(role: 'manager', permissions: ['ventures:read', 'projects:read']));
+  testWidgets('assets hub shows Business ventures and no gold-mining ledger card', (tester) async {
+    final api = _api();
+    await pumpScreen(tester, const AssetsScreen(), api, user: testUser(role: 'viewer', permissions: ['ventures:read', 'projects:read']));
     expect(find.text('Business ventures'), findsOneWidget);
     expect(find.text('Gold mining project'), findsNothing);
     expect(find.textContaining('1 businesses'), findsOneWidget);
-  });
-
-  testWidgets('roles without ventures access keep the gold-mining project card', (tester) async {
-    final api = _api()..on('GET /projects/gold-mining/dashboard', {'name': 'Gold', 'status': 'active', 'net_profit': 1});
-    await pumpScreen(tester, const AssetsScreen(), api, user: testUser(role: 'viewer', permissions: ['projects:read']));
-    expect(find.text('Business ventures'), findsNothing);
-    expect(find.text('Gold mining project'), findsOneWidget);
-    expect(api.calls('GET', '/ventures'), isEmpty);
+    expect(api.hits.where((h) => h.path.startsWith('/projects')), isEmpty);
   });
 }

@@ -59,7 +59,11 @@ Interactive docs (generated from the code, always current): `/docs` (Swagger UI)
 | POST | `/api/v1/auth/biometric` | Set Biometric Enabled |
 | POST | `/api/v1/auth/change-password` | Change Password |
 | POST | `/api/v1/auth/login` | Login |
-| POST | `/api/v1/auth/logout` | Logout |
+| POST | `/api/v1/auth/logout` | Logout (ends this sign-in session on the server) |
+| GET | `/api/v1/auth/sessions` | My active sessions (current one marked; never returns tokens) |
+| DELETE | `/api/v1/auth/sessions/{session_id}` | Sign out one of my other sessions |
+| POST | `/api/v1/auth/sessions/revoke-others` | Log out all other devices |
+| POST | `/api/v1/auth/sessions/revoke-all` | Log out everywhere (including this session) |
 | POST | `/api/v1/auth/pin/set` | Set Pin |
 | POST | `/api/v1/auth/pin/verify` | Verify Pin |
 | POST | `/api/v1/auth/refresh` | Refresh |
@@ -110,15 +114,9 @@ Interactive docs (generated from the code, always current): `/docs` (Swagger UI)
 | PATCH | `/api/v1/notifications/{notification_id}/read` | Mark Read |
 | POST | `/api/v1/notifications/generate` | Generate Notifications |
 
-### Projects
+### Projects (retired)
 
-| Method | Path | Summary |
-|---|---|---|
-| GET | `/api/v1/projects/gold-mining` | Get Gold Mining Project |
-| GET | `/api/v1/projects/gold-mining/dashboard` | Project Dashboard |
-| GET | `/api/v1/projects/gold-mining/transactions` | List Project Transactions |
-| PATCH | `/api/v1/projects/gold-mining/status` | Update Project Status |
-| POST | `/api/v1/projects/gold-mining/transactions` | Add Project Transaction |
+The gold-mining project ledger endpoints (`/api/v1/projects/gold-mining/...`) were removed in 2.4.0. The Gold Mining business lives under Business Ventures; any historical ledger entries are returned read-only as `legacy_ledger` by `GET /api/v1/ventures/{id}`.
 
 ### Properties
 

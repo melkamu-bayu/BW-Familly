@@ -17,6 +17,7 @@ MODULES = {
     "vehicle": "assets", "property": "assets", "tenant": "assets", "business_unit": "assets", "maintenance": "assets",
     "project": "business_ventures", "project_transaction": "business_ventures",
     "import_batch": "imports",
+    "session": "auth",
 }
 
 

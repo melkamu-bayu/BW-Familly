@@ -121,12 +121,12 @@ function PropertyDetail({ property, onClose, onEdit }: { property: Property; onC
           <>
             {can('properties', 'update') && <RentForm property={property} tenants={tenants.data ?? []} />}
             {history.data?.length ? (
-              <table className="table">
+              <div className="table-wrap"><table className="table">
                 <thead><tr><th>Period</th><th>Status</th><th className="num">Due</th><th className="num">Paid</th><th className="num">Balance</th></tr></thead>
                 <tbody>{history.data.map((r) => (
                   <tr key={r.id}><td>{r.period_month.slice(0, 7)}</td><td><Badge value={r.status} /></td><td className="num">{money(r.amount_due)}</td><td className="num">{money(r.amount_paid)}</td><td className="num">{money(Math.max(0, Number(r.amount_due) - Number(r.amount_paid)))}</td></tr>
                 ))}</tbody>
-              </table>
+              </table></div>
             ) : <Empty title="No rent recorded yet" />}
           </>
         ) : (

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import require_permission
 from app.models.business import BusinessCategory, BusinessUnit, Project, Property, Vehicle
-from app.models.financial import ExpenseTransaction, RevenueTransaction
+from app.models.financial import ExpenseTransaction, ProjectTransaction, RevenueTransaction
 from app.models.identity import User
 from app.models.ventures import BusinessType, BusinessVenture, VentureAssetAssignment, VentureDocument
 from app.services.audit_service import log_action
@@ -336,6 +336,10 @@ def venture_detail(venture_id: uuid.UUID, db: Session = Depends(get_db), user: U
     expenses = db.execute(select(func.coalesce(func.sum(ExpenseTransaction.amount), 0)).where(
         ExpenseTransaction.business_unit_id == v.business_unit_id, ExpenseTransaction.deleted_at.is_(None))).scalar_one()
     project = db.get(Project, v.project_id) if v.project_id else None
+    # The gold-mining project ledger is retired (no screens, no endpoints). Any
+    # entries it holds stay in the database and are shown here, read-only.
+    legacy = db.execute(select(ProjectTransaction).where(ProjectTransaction.project_id == v.project_id)
+                        .order_by(ProjectTransaction.txn_date.desc())).scalars().all() if v.project_id else []
     docs = db.execute(select(VentureDocument.id, VentureDocument.filename, VentureDocument.content_type, VentureDocument.size_bytes,
                              VentureDocument.uploaded_at, VentureDocument.uploaded_by)
                       .where(VentureDocument.venture_id == v.id, VentureDocument.deleted_at.is_(None))
@@ -350,6 +354,13 @@ def venture_detail(venture_id: uuid.UUID, db: Session = Depends(get_db), user: U
                     "basis": "All recorded revenue and expense transactions of this business"},
         "project": {"id": str(project.id), "status": project.status, "initial_investment": float(project.initial_investment),
                     "additional_investment": float(project.additional_investment)} if project else None,
+        "legacy_ledger": {
+            "entries": [{"id": str(t.id), "txn_type": t.txn_type, "category": t.category, "amount": float(t.amount),
+                         "txn_date": t.txn_date} for t in legacy],
+            "totals": {k: float(sum(t.amount for t in legacy if t.txn_type == k)) for k in ("investment", "expense", "revenue")},
+            "note": "Historical entries of the retired gold-mining project ledger (read-only). Expenses and revenue "
+                    "booked to an account are also in Revenue & Expenses.",
+        } if legacy else None,
         "documents": [{"id": str(d.id), "filename": d.filename, "content_type": d.content_type, "size_bytes": d.size_bytes,
                        "uploaded_at": d.uploaded_at, "uploaded_by": uploader.get(d.uploaded_by)} for d in docs],
     }
@@ -375,8 +386,8 @@ def update_venture(venture_id: uuid.UUID, body: VenturePatch, db: Session = Depe
         setattr(v, k, val)
     v.updated_at = _now()
     unit = db.get(BusinessUnit, v.business_unit_id)
-    if "name" in changed and unit.unit_type == "venture":
-        unit.name = v.name   # keep the finance label in step (project units keep their own name)
+    if "name" in changed and unit.unit_type in ("venture", "project"):
+        unit.name = v.name   # keep the label used in Revenue & Expenses and reports in step
     if "status" in changed and unit.unit_type == "venture":
         unit.status = v.status
     action = "update"

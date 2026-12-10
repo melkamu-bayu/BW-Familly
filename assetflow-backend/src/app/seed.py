@@ -71,12 +71,14 @@ ROLE_PERMISSIONS = {
         ("expense", "create"), ("expense", "read"),
         *[(r, "create") for r in DOMAIN_RESOURCES],
         *[(r, "read") for r in DOMAIN_RESOURCES],
+        ("ventures", "read"),
     ],
     "viewer": [
         ("revenue", "read"),
         ("expense", "read"),
         ("reports", "read"),
         *[(r, "read") for r in DOMAIN_RESOURCES],
+        ("ventures", "read"),
     ],
 }
 
@@ -197,35 +199,40 @@ def seed(db: Session) -> None:
         db.add(shop_unit)
         db.flush()
 
-    # --- Gold-Mining Project (Section 31) ---
-    project_unit = db.query(BusinessUnit).filter(BusinessUnit.unit_type == "project").one_or_none()
-    if project_unit is None:
-        project_unit = BusinessUnit(category_id=categories["PROJECT"].id, unit_type="project", name="Projects")
-        db.add(project_unit)
-        db.flush()
-        db.add(Project(business_unit_id=project_unit.id, status="planning"))
-        db.flush()   # the session does not autoflush; the venture link below must see this project
-
-    # --- Business Ventures: link the project(s) to a Gold Mining venture ---
+    # --- Business Ventures ---
     from app.models.ventures import BusinessType, BusinessVenture
-    # Only acts on a project that has no venture yet, so admin edits (e.g. a
-    # renamed business type) are never undone on the next boot.
+
+    def gold_type() -> BusinessType:
+        gold = db.query(BusinessType).filter(func.lower(BusinessType.name) == "gold mining").one_or_none()
+        if gold is None:
+            gold = BusinessType(name="Gold Mining", description="Artisanal and small-scale gold mining and processing.", sort_order=10)
+            db.add(gold)
+            db.flush()
+        return gold
+
+    # Existing installations: a gold-mining project from the retired project
+    # ledger is linked to a Gold Mining business (once; admin edits are never undone).
     for project in db.query(Project).all():
         exists = db.query(BusinessVenture).filter(
             (BusinessVenture.project_id == project.id) | (BusinessVenture.business_unit_id == project.business_unit_id)).first()
         if exists is None:
-            gold = db.query(BusinessType).filter(func.lower(BusinessType.name) == "gold mining").one_or_none()
-            if gold is None:
-                gold = BusinessType(name="Gold Mining", description="Artisanal and small-scale gold mining and processing.", sort_order=10)
-                db.add(gold)
-                db.flush()
             unit = db.get(BusinessUnit, project.business_unit_id)
             db.add(BusinessVenture(
-                business_unit_id=project.business_unit_id, project_id=project.id, business_type_id=gold.id,
+                business_unit_id=project.business_unit_id, project_id=project.id, business_type_id=gold_type().id,
                 name="Gold Mining Project" if unit.name in ("Projects", "Project") else unit.name,
-                description="Existing gold-mining project. Its transactions are recorded in the project ledger.",
+                description="Gold-mining business. Record its revenue and expenses under Revenue & Expenses.",
                 status="active"))
             db.flush()
+
+    # New installations start with one Gold Mining business (no project ledger).
+    if db.query(BusinessVenture).count() == 0:
+        unit = BusinessUnit(category_id=categories["PROJECT"].id, unit_type="venture", name="Gold Mining Project", status="active")
+        db.add(unit)
+        db.flush()
+        db.add(BusinessVenture(business_unit_id=unit.id, business_type_id=gold_type().id, name="Gold Mining Project",
+                               description="Gold-mining business. Record its revenue and expenses under Revenue & Expenses.",
+                               status="planning"))
+        db.flush()
 
     db.commit()
     print("Seed complete.")

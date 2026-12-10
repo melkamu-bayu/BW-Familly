@@ -49,7 +49,7 @@ RECORD_LINKS = {
     "growth": [("Revenue & expense records", "/transactions"), ("Profit & loss report", "/reports")],
     "costs": [("Expense records", "/transactions"), ("Profit & loss report", "/reports")],
     "underutilized": [("Vehicles & machines", "/vehicles"), ("Revenue records", "/transactions")],
-    "returns": [("Vehicles & machines", "/vehicles"), ("Rental houses", "/properties"), ("Shop", "/shop"), ("Gold project", "/project")],
+    "returns": [("Vehicles & machines", "/vehicles"), ("Rental houses", "/properties"), ("Shop", "/shop"), ("Business ventures", "/ventures")],
     "risks": [("Accounts", "/accounts"), ("Revenue & expense records", "/transactions")],
     "default": [("Revenue & expense records", "/transactions"), ("Reports", "/reports")],
 }

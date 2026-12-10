@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.4.0 — 2026-12-10 (branch `feat/mobile-admin-session-management`)
+
+### Added
+- **Security & Active Sessions** on My Account (admin web): every sign-in is a session (kept across token rotation) with browser/OS, device type, IP, sign-in and last-activity times; this device is marked. Sign out one session, *Log Out All Other Devices*, *Log Out Everywhere*. Revoking a session cuts its API access immediately (access tokens carry the session id and every request checks it). Per-user rate limit; audited under module *auth*. The mobile app identifies itself as "BW Family mobile app".
+- Responsive audit (`e2e/responsive-audit.spec.ts`): 15 admin routes and 5 dialogs at 9 screen sizes from 320×568 to 1920×1080, with realistic data.
+
+### Changed
+- The gold-mining project ledger is retired: no screens (web and mobile), no endpoints; `/project` opens Business Ventures. Its tables and rows are kept; historical entries show read-only on the Gold Mining business. The business's ledger unit, labelled "Projects", now carries the business's name.
+- Changing your password signs out your other devices and keeps this one signed in.
+- Staff and viewer roles can read Business Ventures (they could read the gold-mining project before).
+
+### Fixed
+- Presenting a refresh token that had been revoked by sign-out was treated as token theft and signed the user out on every device.
+- Phones: dashboard and Intelligence pages scrolled sideways (wide tables widened their grid cell); 10 tables now scroll inside their card; mobile menu button is a 44px target; the menu drawer closes when tapping outside or pressing Escape; dialogs fit small screens.
+- The client IP is taken from the proxy-added (right-most) `X-Forwarded-For` entry, not the client-supplied one.
+
 ## 2.3.0 — 2026-12-10 (branch `feat/business-ventures-user-admin`)
 
 ### Added
