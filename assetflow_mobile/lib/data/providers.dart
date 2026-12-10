@@ -116,12 +116,6 @@ final purchasesProvider = FutureProvider.autoDispose<List<ShopOrder>>(
 final shopDashboardProvider = FutureProvider.autoDispose<ShopDashboard>(
     (ref) async => ShopDashboard.fromJson(await Api.get('/shop/dashboard')));
 
-final projectDashboardProvider = FutureProvider.autoDispose<ProjectDashboard>(
-    (ref) async => ProjectDashboard.fromJson(await Api.get('/projects/gold-mining/dashboard')));
-
-final projectTxnsProvider = FutureProvider.autoDispose<List<ProjectTxn>>(
-    (ref) async => (await Api.list('/projects/gold-mining/transactions')).map(ProjectTxn.fromJson).toList());
-
 /// Inclusive date range for reports (ISO dates).
 typedef DateRange = ({String from, String to});
 

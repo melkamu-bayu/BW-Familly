@@ -102,10 +102,6 @@ FakeApi realisticApi() {
     ..on('GET /shop/customers', [
       {'id': 'c1', 'name': 'Abebe Kebede Construction PLC', 'phone': '+251 91 123 4567', 'outstanding_balance': 115000},
     ])
-    ..on('GET /projects/gold-mining/transactions', [
-      {'id': 'g1', 'txn_type': 'expense', 'category': 'fuel', 'amount': 64000, 'txn_date': '2026-12-06'},
-      {'id': 'g2', 'txn_type': 'revenue', 'category': 'gold_sale', 'amount': 420000, 'txn_date': '2026-12-03'},
-    ])
     ..on('GET /reports/profit-loss', {
       'consolidated': {'label': 'All businesses', 'revenue': 1268400, 'expenses': 512750, 'profit': 755650},
       'by_category': [
@@ -135,8 +131,7 @@ FakeApi realisticApi() {
         {'id': 'x1', 'entity_type': 'expense_transaction', 'entity_id': 't1', 'action': 'create', 'user_email': 'owner@bwfamily.example', 'created_at': '2026-12-07T10:00:00Z', 'new_value': {'amount': '18500.00'}},
       ],
       'total': 1,
-    })
-    ..on('GET /projects/gold-mining/dashboard', {'name': 'Gold mining — Shakiso', 'status': 'active', 'total_investment': 3200000, 'total_expenses': 940000, 'total_revenue': 1350000, 'net_profit': 410000, 'roi': 12.8});
+    });
   // Business Ventures
   api
     ..on('GET /ventures/types', ventureTypesFixture)
@@ -174,7 +169,7 @@ const ventureSummaryFixture = {
 const ventureDetailFixture = {
   ...ventureSummaryFixture,
   'business_type_active': true,
-  'description': 'Existing gold-mining project, linked to Business Ventures.',
+  'description': 'Gold-mining business. Record its revenue and expenses under Revenue & Expenses.',
   'notes': 'Licence renewal due in March.',
   'created_at': '2026-12-09T08:00:00Z',
   'created_by': 'Owner',
@@ -190,6 +185,13 @@ const ventureDetailFixture = {
   ],
   'finance': {'revenue': 1350000, 'expenses': 940000, 'net': 410000, 'basis': 'All recorded transactions'},
   'project': {'id': 'p1', 'status': 'active', 'initial_investment': 3200000, 'additional_investment': 0},
+  'legacy_ledger': {
+    'entries': [
+      {'id': 'l1', 'txn_type': 'investment', 'category': 'equipment', 'amount': 250000, 'txn_date': '2026-03-02'},
+    ],
+    'totals': {'investment': 250000, 'expense': 0, 'revenue': 0},
+    'note': 'Historical entries (read-only).',
+  },
   'documents': [
     {'id': 'd1', 'filename': 'mining-licence-2026.pdf', 'content_type': 'application/pdf', 'size_bytes': 245000, 'uploaded_at': '2026-12-09T09:30:00Z', 'uploaded_by': 'Owner'},
   ],

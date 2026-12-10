@@ -110,15 +110,16 @@ class _Overview extends StatelessWidget {
       ),
       if ((v.description ?? '').isNotEmpty) SectionCard(title: 'Description', child: Text(v.description!)),
       if ((v.notes ?? '').isNotEmpty) SectionCard(title: 'Notes', child: Text(v.notes!)),
-      if (v.hasProject)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.diamond_outlined, color: AppTheme.purple),
-            title: const Text('Open gold-mining project ledger'),
-            subtitle: const Text('Investments, expenses and gold sales of this project'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.push('/project'),
-          ),
+      if (v.legacyLedger.isNotEmpty)
+        SectionCard(
+          title: 'Historical project ledger (read-only)',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Entries of the retired gold-mining project ledger. Record new revenue and expenses in the Money tab.',
+                style: TextStyle(color: AppTheme.text2, fontSize: 12)),
+            for (final e in v.legacyLedger)
+              InfoRow('${Fmt.date(e.txnDate)} · ${Fmt.humanize(e.txnType)}${e.category != null ? ' · ${Fmt.humanize(e.category)}' : ''}', Fmt.money(e.amount)),
+          ]),
+        ),
         ),
       const Padding(
         padding: EdgeInsets.only(top: 6),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:dio/dio.dart';
 
@@ -8,6 +9,16 @@ import 'secure_storage.dart';
 class SessionExpiredException implements Exception {}
 
 enum RefreshOutcome { refreshed, rejected, unreachable }
+
+/// Identifies the app in the user's Active Sessions list (no device identifiers).
+final String clientUserAgent = () {
+  try {
+    final os = Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iOS' : Platform.operatingSystem;
+    return 'BWFamilyAssetManager ($os)';
+  } catch (_) {
+    return 'BWFamilyAssetManager';
+  }
+}();
 
 /// Converts any error from the API layer into a short, user-facing message.
 String describeApiError(Object error, {String fallback = 'Something went wrong. Please try again.'}) {
@@ -65,7 +76,7 @@ class ApiClient {
         connectTimeout: const Duration(seconds: 12),
         sendTimeout: const Duration(seconds: 12),
         receiveTimeout: const Duration(seconds: 20),
-        headers: const {'Accept': 'application/json'},
+        headers: {'Accept': 'application/json', 'User-Agent': clientUserAgent},
       ),
     );
 
@@ -178,6 +189,7 @@ class ApiClient {
           baseUrl: AppConfig.apiBaseUrl,
           connectTimeout: const Duration(seconds: 12),
           receiveTimeout: const Duration(seconds: 15),
+          headers: {'User-Agent': clientUserAgent},
         ),
       ).post('/auth/refresh', data: {'refresh_token': refreshToken});
 

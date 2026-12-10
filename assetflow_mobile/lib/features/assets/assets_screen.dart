@@ -72,16 +72,6 @@ class AssetsScreen extends ConsumerWidget {
         }),
         onTap: () => context.push('/ventures'),
       ));
-    } else if (ref.can('projects', 'read')) {
-      // roles without Business Ventures access keep the gold-mining project
-      final g = ref.watch(projectDashboardProvider);
-      cards.add(_ModuleCard(
-        icon: Icons.diamond_outlined,
-        color: AppTheme.purple,
-        title: 'Gold mining project',
-        line: g.whenOrNull(data: (d) => '${Fmt.humanize(d.status)} · net ${Fmt.compact(d.netProfit)}'),
-        onTap: () => context.push('/project'),
-      ));
     }
     return PageScaffold(
       title: 'Assets',
@@ -90,7 +80,6 @@ class AssetsScreen extends ConsumerWidget {
         ref.invalidate(vehiclesProvider);
         ref.invalidate(propertiesProvider);
         ref.invalidate(shopDashboardProvider);
-        ref.invalidate(projectDashboardProvider);
         ref.invalidate(venturesProvider);
       },
       children: cards.isEmpty ? const [EmptyState(title: 'No asset modules for your role', icon: Icons.lock_outline)] : cards,

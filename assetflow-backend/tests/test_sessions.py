@@ -182,4 +182,6 @@ def test_describe_device_never_guesses():
     assert describe_device(None) == {"browser": None, "os": None, "device_type": None, "client": None}
     assert describe_device("curl/8.5")["client"] is None
     assert describe_device(UA_CHROME_WIN)["client"] == "Chrome on Windows"
+    app = describe_device("BWFamilyAssetManager (Android)")
+    assert app["client"] == "BW Family mobile app" and app["os"] == "Android" and app["device_type"] == "Mobile app"
     assert describe_device("Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36")["os"] == "Android 14"

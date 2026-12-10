@@ -15,6 +15,8 @@ The former "Gold-Mining Project" category is now **Business Ventures**, a genera
 
 ### The existing Gold-Mining project
 
+> **2.4.0:** the project ledger screens and `/projects/gold-mining` endpoints were retired. The Gold Mining business remains; its historical ledger entries are shown read-only in the business detail (`legacy_ledger`). The text below describes 2.3.0.
+
 It is an operational project with its own ledger (`projects`, `project_transactions`). It is **not converted**: migration 0006 creates a "Gold Mining Project" business of type Gold Mining that **links** to the existing project (`project_id`, same `business_unit_id`). The `/projects/gold-mining/*` endpoints, the mobile project screen and the `/project` admin page work unchanged; the business detail links to the project ledger.
 
 ### Asset categories
