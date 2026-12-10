@@ -120,7 +120,6 @@ class _Overview extends StatelessWidget {
               InfoRow('${Fmt.date(e.txnDate)} · ${Fmt.humanize(e.txnType)}${e.category != null ? ' · ${Fmt.humanize(e.category)}' : ''}', Fmt.money(e.amount)),
           ]),
         ),
-        ),
       const Padding(
         padding: EdgeInsets.only(top: 6),
         child: Text('Record revenue and expenses for this business in the Money tab.', style: TextStyle(color: AppTheme.text2, fontSize: 12)),
