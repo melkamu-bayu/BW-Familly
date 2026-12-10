@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../lib/auth';
+import { IdleTimer } from './IdleTimer';
 import { api } from '../lib/api';
 import type { NotificationItem } from '../lib/types';
 
@@ -81,7 +82,7 @@ export function Layout() {
 
   const unread = useQuery({
     queryKey: ['notifications', 'unread'],
-    queryFn: () => api.get<NotificationItem[]>('/notifications', { unread_only: true, limit: 100 }),
+    queryFn: () => api.get<NotificationItem[]>('/notifications', { unread_only: true, limit: 100 }, { background: true }),
     refetchInterval: 60_000,
   });
 
@@ -118,7 +119,7 @@ export function Layout() {
         <div className="sidebar-footer">
           <div className="who">{user?.full_name}</div>
           <div className="role">{user?.role.replace('_', ' ')}</div>
-          <button className="btn btn-sm" style={{ marginTop: 10, width: '100%' }} onClick={logout}>Sign out</button>
+          <button className="btn btn-sm" style={{ marginTop: 10, width: '100%' }} onClick={() => logout()}>Sign out</button>
         </div>
       </aside>
       {open && <button type="button" className="drawer-backdrop" aria-label="Close menu" onClick={() => setOpen(false)} />}
@@ -131,6 +132,7 @@ export function Layout() {
         <main className="content">
           <Outlet />
         </main>
+        <IdleTimer />
       </div>
     </div>
   );

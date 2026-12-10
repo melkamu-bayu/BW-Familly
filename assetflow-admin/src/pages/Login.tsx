@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../lib/auth';
-import { ApiError } from '../lib/api';
+import { ApiError, takeSignoutNotice } from '../lib/api';
 import { Field } from '../components/ui';
 
 export default function Login() {
@@ -9,6 +9,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notice] = useState(() => takeSignoutNotice());
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -56,6 +57,7 @@ export default function Login() {
             <h2>Sign in</h2>
             <p className="muted" style={{ margin: 0 }}>Use your BW Family Asset Manager account.</p>
           </div>
+          {notice && !error && <div className="alert info" role="status">{notice}</div>}
           {error && <div className="alert error" role="alert">{error}</div>}
           <Field label="Email">
             {(id) => <input id={id} className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />}

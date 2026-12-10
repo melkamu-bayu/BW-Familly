@@ -59,6 +59,22 @@ export const tokens = {
   },
 };
 
+const NOTICE_KEY = 'assetflow.signout-notice';
+
+/** A message for the sign-in page explaining why the user was signed out. */
+export function setSignoutNotice(message: string): void {
+  try { sessionStorage.setItem(NOTICE_KEY, message); } catch { /* storage unavailable */ }
+}
+export function takeSignoutNotice(): string | null {
+  try {
+    const m = sessionStorage.getItem(NOTICE_KEY);
+    sessionStorage.removeItem(NOTICE_KEY);
+    return m;
+  } catch {
+    return null;
+  }
+}
+
 /** Called when the session can no longer be refreshed (user must sign in). */
 export function onSessionExpired(listener: () => void): () => void {
   sessionListeners.add(listener);
@@ -99,6 +115,13 @@ async function doRefresh(): Promise<boolean> {
       if (res.status < 500) break;
       await new Promise((r) => setTimeout(r, 1000 * attempt));
     }
+    if (res && res.status === 401) {
+      // e.g. "Signed out after 15 minutes of inactivity" (server-side idle timeout)
+      try {
+        const detail = ((await res.json()) as { detail?: unknown }).detail;
+        if (typeof detail === 'string' && /inactivity/i.test(detail)) setSignoutNotice(`${detail}.`);
+      } catch { /* non-JSON */ }
+    }
     if (!res || !res.ok) return false;
     const data = (await res.json()) as { access_token: string; refresh_token: string };
     tokens.set(data.access_token, data.refresh_token);
@@ -136,15 +159,18 @@ interface RequestOptions {
   query?: Query;
   raw?: boolean;
   auth?: boolean;
+  /** Automatic polling: the server does not count it as user activity (idle timeout). */
+  background?: boolean;
 }
 
 export async function request<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, query, raw = false, auth = true } = opts;
+  const { method = 'GET', body, query, raw = false, auth = true, background = false } = opts;
 
   const send = async (): Promise<Response> => {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
     if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
+    if (background) headers['X-Background-Request'] = '1';
     return fetch(buildUrl(path, query), {
       method,
       headers,
@@ -194,7 +220,7 @@ export async function request<T = unknown>(path: string, opts: RequestOptions = 
 }
 
 export const api = {
-  get: <T>(path: string, query?: Query) => request<T>(path, { query }),
+  get: <T>(path: string, query?: Query, opts?: { background?: boolean }) => request<T>(path, { query, ...opts }),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
   del: <T>(path: string, body?: unknown, query?: Query) => request<T>(path, { method: 'DELETE', body, query }),
