@@ -21,7 +21,24 @@ from sqlalchemy.orm import Session
 from app.core.audit_context import client_ip
 from app.models.identity import RefreshToken
 
-TOUCH_INTERVAL = timedelta(minutes=2)   # how often last-activity is written
+TOUCH_INTERVAL = timedelta(seconds=60)   # how often last activity is written
+BACKGROUND_HEADER = "x-background-request"   # automatic polling: not user activity
+
+
+def idle_timeout() -> timedelta | None:
+    from app.core.config import settings
+    minutes = settings.SESSION_IDLE_TIMEOUT_MINUTES
+    return timedelta(minutes=minutes) if minutes and minutes > 0 else None
+
+
+def last_activity(row: RefreshToken) -> datetime:
+    t = row.last_used_at or row.created_at or now()
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def is_idle(row: RefreshToken) -> bool:
+    limit = idle_timeout()
+    return limit is not None and now() - last_activity(row) > limit
 
 
 def now() -> datetime:
@@ -42,7 +59,14 @@ def active_session_rows(db: Session, user_id: uuid.UUID, session_id: uuid.UUID |
     )
     if session_id is not None:
         stmt = stmt.where(RefreshToken.session_id == session_id)
-    return db.execute(stmt.order_by(RefreshToken.created_at.desc())).scalars().all()
+    rows = db.execute(stmt.order_by(RefreshToken.created_at.desc())).scalars().all()
+    # Idle sessions are over even before anything revokes them: the newest token
+    # of a session carries its last activity.
+    newest: dict = {}
+    for r in rows:
+        newest.setdefault(r.session_id, r)
+    idle = {sid for sid, r in newest.items() if is_idle(r)}
+    return [r for r in rows if r.session_id not in idle]
 
 
 def session_is_active(db: Session, user_id: uuid.UUID, session_id: uuid.UUID) -> RefreshToken | None:

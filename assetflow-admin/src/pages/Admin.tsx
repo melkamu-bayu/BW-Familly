@@ -428,7 +428,7 @@ interface MySession {
 function ActiveSessions() {
   const { logout } = useAuth();
   const toast = useToast();
-  const q = useQuery({ queryKey: ['my-sessions'], queryFn: () => api.get<{ items: MySession[]; current_session_id: string | null }>('/auth/sessions'), refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ['my-sessions'], queryFn: () => api.get<{ items: MySession[]; current_session_id: string | null }>('/auth/sessions', undefined, { background: true }), refetchInterval: 60_000 });
   const [revoking, setRevoking] = useState<MySession | null>(null);
   const [dialog, setDialog] = useState<'others' | 'everywhere' | null>(null);
   const revokeOne = useAction((id: string) => api.del(`/auth/sessions/${id}`), { success: 'Session signed out', invalidate: [['my-sessions']] });

@@ -89,7 +89,7 @@ class SyncService {
               })
           .toList();
 
-      final response = await ApiClient.instance.dio.post('/sync/push', data: {'items': items});
+      final response = await ApiClient.instance.dio.post('/sync/push', data: {'items': items}, options: ApiClient.backgroundOptions);
       final results = (response.data['results'] as List).cast<Map<String, dynamic>>();
       final byKey = {for (final r in results) r['idempotency_key'].toString(): r};
 
@@ -115,7 +115,7 @@ class SyncService {
         DateTime.now().toUtc().subtract(const Duration(days: 30)).toIso8601String();
 
     try {
-      final response = await ApiClient.instance.dio.get('/sync/pull', queryParameters: {'since': lastSync});
+      final response = await ApiClient.instance.dio.get('/sync/pull', queryParameters: {'since': lastSync}, options: ApiClient.backgroundOptions);
       final data = response.data as Map<String, dynamic>;
 
       final db = await LocalDatabase.instance.database;

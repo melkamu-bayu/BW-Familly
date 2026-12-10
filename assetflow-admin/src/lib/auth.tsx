@@ -6,7 +6,8 @@ interface AuthContextValue {
   user: CurrentUser | null;
   status: 'loading' | 'authenticated' | 'anonymous';
   login: (email: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
+  /** Ends the session on the server. reason 'idle' = automatic sign-out after inactivity. */
+  logout: (reason?: 'user' | 'idle') => Promise<void>;
   can: (resource: string, action: string) => boolean;
   reload: () => Promise<void>;
 }
@@ -60,11 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadMe],
   );
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (reason: 'user' | 'idle' = 'user') => {
     const refresh = tokens.refresh;
     if (refresh) {
       try {
-        await request('/auth/logout', { method: 'POST', body: { refresh_token: refresh }, auth: false });
+        await request('/auth/logout', { method: 'POST', body: { refresh_token: refresh, reason }, auth: false });
       } catch {
         /* best effort */
       }

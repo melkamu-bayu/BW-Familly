@@ -36,7 +36,7 @@ app.add_middleware(
     # reflected together with Access-Control-Allow-Credentials.
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Accept", "X-Request-ID"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Request-ID", "X-Background-Request"],
     expose_headers=["Content-Disposition", "X-Request-ID"],
     max_age=600,
 )

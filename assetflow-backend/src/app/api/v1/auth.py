@@ -25,6 +25,7 @@ from app.schemas.auth import (
     ChangePasswordRequest,
     CurrentUser,
     LoginRequest,
+    LogoutRequest,
     RefreshRequest,
     TokenResponse,
 )
@@ -55,7 +56,7 @@ def _aware(value: datetime | None) -> datetime | None:
 
 
 def _issue_tokens(db: Session, user: User, request: Request, *, session_id: uuid.UUID | None = None,
-                  started_at: datetime | None = None) -> TokenResponse:
+                  started_at: datetime | None = None, last_activity: datetime | None = None) -> TokenResponse:
     """New session (sign-in) when session_id is None, otherwise the next token of that session."""
     role = db.get(Role, user.role_id)
     sid = session_id or uuid.uuid4()
@@ -71,7 +72,7 @@ def _issue_tokens(db: Session, user: User, request: Request, *, session_id: uuid
             expires_at=now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
             session_id=sid,
             session_started_at=started_at or now,
-            last_used_at=now,
+            last_used_at=last_activity or now,   # a token refresh is not user activity
             **sessions.request_meta(request),
         )
     )
@@ -88,6 +89,7 @@ def current_user_payload(db: Session, user: User) -> CurrentUser:
         biometric_enabled=bool(user.biometric_enabled),
         pin_is_set=user.pin_hash is not None,
         permissions=user_permission_strings(db, user),
+        idle_timeout_minutes=settings.SESSION_IDLE_TIMEOUT_MINUTES if settings.SESSION_IDLE_TIMEOUT_MINUTES > 0 else 0,
     )
 
 
@@ -184,9 +186,18 @@ def refresh(payload: RefreshRequest, request: Request, db: Session = Depends(get
     if user is None or not user.can_authenticate:
         raise HTTPException(status_code=401, detail="User not found or inactive")
 
+    if stored.session_id is not None and sessions.is_idle(stored):
+        stored.revoked = True
+        log_action(db, user_id=user.id, entity_type="session", entity_id=stored.session_id, action="idle_timeout",
+                   new_value={"idle_minutes": settings.SESSION_IDLE_TIMEOUT_MINUTES,
+                              "last_activity": sessions.last_activity(stored).isoformat()})
+        db.commit()
+        raise HTTPException(status_code=401, detail=f"Signed out after {settings.SESSION_IDLE_TIMEOUT_MINUTES} minutes of inactivity")
+
     stored.revoked = True
     tokens = _issue_tokens(db, user, request, session_id=stored.session_id or stored.id,
-                           started_at=stored.session_started_at or stored.created_at)
+                           started_at=stored.session_started_at or stored.created_at,
+                           last_activity=sessions.last_activity(stored) if stored.session_id else None)
     new_jti = decode_token(tokens.refresh_token, request=request)["jti"]
     stored.replaced_by_jti = new_jti
     db.commit()
@@ -194,7 +205,7 @@ def refresh(payload: RefreshRequest, request: Request, db: Session = Depends(get
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(payload: RefreshRequest, request: Request, db: Session = Depends(get_db)):
+def logout(payload: LogoutRequest, request: Request, db: Session = Depends(get_db)):
     """Ends this sign-in on the server: every token of its session is revoked."""
     try:
         decoded = decode_token(payload.refresh_token, request=request)
@@ -209,12 +220,21 @@ def logout(payload: RefreshRequest, request: Request, db: Session = Depends(get_
     sid = stored.session_id or stored.id
     ended = sessions.revoke_sessions(db, stored.user_id, only=sid) if stored.session_id else 0
     db.query(RefreshToken).filter(RefreshToken.jti == jti).update({"revoked": True})
-    log_action(db, user_id=stored.user_id, entity_type="session", entity_id=sid, action="logout",
-               new_value={"sessions_ended": max(ended, 1)})
+    log_action(db, user_id=stored.user_id, entity_type="session", entity_id=sid,
+               action="idle_logout" if payload.reason == "idle" else "logout",
+               new_value={"sessions_ended": max(ended, 1), "reason": payload.reason})
     db.commit()
 
 
 # ---------------------------------------------------------------- my sessions
+
+@router.post("/activity")
+def activity(request: Request, current_user: User = Depends(get_current_user)):
+    """Heartbeat sent by the apps while the user is active (typing, clicking,
+    scrolling) so reading a page counts as activity. Authentication itself
+    records the activity; this returns the idle limit."""
+    return {"idle_timeout_minutes": settings.SESSION_IDLE_TIMEOUT_MINUTES if settings.SESSION_IDLE_TIMEOUT_MINUTES > 0 else 0}
+
 
 def _current_sid(request: Request) -> uuid.UUID | None:
     return getattr(request.state, "session_id", None)

@@ -41,6 +41,9 @@ dependencies:
   # Unique client-side IDs for idempotency keys
   uuid: ^4.4.2
 
+  # Testable time source for the idle sign-out timer
+  clock: ^1.1.1
+
   # Pick and save supporting documents (Business Ventures)
   file_picker: ^10.0.0
 

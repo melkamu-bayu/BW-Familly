@@ -6,6 +6,8 @@ export interface CurrentUser {
   biometric_enabled: boolean;
   pin_is_set: boolean;
   permissions: string[];
+  /** Minutes without activity before automatic sign-out (0 = off). */
+  idle_timeout_minutes?: number;
 }
 
 export interface Account {

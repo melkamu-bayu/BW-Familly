@@ -116,11 +116,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<void> logout() async {
+  /// Ends the session on the server. [idle]: automatic sign-out after inactivity.
+  /// Records waiting to sync stay on the device and upload after the next sign-in.
+  Future<void> logout({bool idle = false}) async {
+    if (idle) {
+      final minutes = state.user?.idleTimeoutMinutes ?? 0;
+      ApiClient.instance.signOutNotice = 'You were signed out after $minutes minutes of inactivity.';
+    }
     final refreshToken = await TokenStorage.instance.getRefreshToken();
     if (refreshToken != null) {
       try {
-        await ApiClient.instance.dio.post('/auth/logout', data: {'refresh_token': refreshToken});
+        await ApiClient.instance.dio.post('/auth/logout', data: {'refresh_token': refreshToken, 'reason': idle ? 'idle' : 'user'});
       } catch (_) {
         // best-effort server-side revoke; local logout proceeds regardless
       }

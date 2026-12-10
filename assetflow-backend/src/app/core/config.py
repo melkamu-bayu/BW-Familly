@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+    # A signed-in session that sees no user activity for this long is signed out
+    # (server-enforced; the apps also sign out and warn a minute before). 0 disables.
+    SESSION_IDLE_TIMEOUT_MINUTES: int = 15
 
     # --- Brute-force protection ---
     MAX_FAILED_LOGINS: int = 5
