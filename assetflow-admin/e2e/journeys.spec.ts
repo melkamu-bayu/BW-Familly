@@ -22,7 +22,7 @@ test('rejects bad credentials, then signs in and loads the dashboard', async ({ 
 
 test('register, view, edit a vehicle and log maintenance', async ({ page }) => {
   await login(page);
-  await page.getByRole('link', { name: 'Vehicles & Machines' }).click();
+  await page.getByRole('link', { name: 'Vehicles, Machines & Equipment' }).click();
   await page.getByRole('button', { name: '+ Register asset' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name / asset number').fill(vehicleName);
@@ -86,7 +86,7 @@ test('record revenue and expense; balances, filters and deletion', async ({ page
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('Expense deleted')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Vehicles & Machines' }).click();
+  await page.getByRole('link', { name: 'Vehicles, Machines & Equipment' }).click();
   await page.getByLabel('Search').fill(vehicleName);
   await page.getByRole('cell', { name: vehicleName }).click();
   const dialog = page.getByRole('dialog', { name: vehicleName });

@@ -25,8 +25,10 @@ class AssetsScreen extends ConsumerWidget {
         title: 'Vehicles & machines',
         line: v.whenOrNull(data: (l) {
           final machines = l.where((x) => x.isMachine).length;
+          final vehicles = l.where((x) => x.categoryCode == 'VEHICLES' || x.categoryCode.isEmpty).length;
+          final other = l.length - machines - vehicles;
           final due = l.where((x) => x.documentsDueSoon).length;
-          return '${l.length - machines} vehicles · $machines machines${due > 0 ? ' · $due documents due' : ''}';
+          return '$vehicles vehicles · $machines machines${other > 0 ? ' · $other equipment' : ''}${due > 0 ? ' · $due documents due' : ''}';
         }),
         warn: (v.valueOrNull ?? const <Vehicle>[]).any((x) => x.documentsDueSoon),
         onTap: () => context.push('/vehicles'),
@@ -57,7 +59,21 @@ class AssetsScreen extends ConsumerWidget {
         onTap: () => context.push('/shop'),
       ));
     }
-    if (ref.can('projects', 'read')) {
+    if (ref.can('ventures', 'read')) {
+      final b = ref.watch(venturesProvider(const VentureQuery()));
+      cards.add(_ModuleCard(
+        icon: Icons.business_center_outlined,
+        color: AppTheme.purple,
+        title: 'Business ventures',
+        line: b.whenOrNull(data: (l) {
+          final active = l.where((x) => x.status == 'active').length;
+          final value = l.fold<double>(0, (s, x) => s + (x.currentValuation ?? 0));
+          return '${l.length} businesses · $active active · ${Fmt.compact(value)} value';
+        }),
+        onTap: () => context.push('/ventures'),
+      ));
+    } else if (ref.can('projects', 'read')) {
+      // roles without Business Ventures access keep the gold-mining project
       final g = ref.watch(projectDashboardProvider);
       cards.add(_ModuleCard(
         icon: Icons.diamond_outlined,
@@ -75,6 +91,7 @@ class AssetsScreen extends ConsumerWidget {
         ref.invalidate(propertiesProvider);
         ref.invalidate(shopDashboardProvider);
         ref.invalidate(projectDashboardProvider);
+        ref.invalidate(venturesProvider);
       },
       children: cards.isEmpty ? const [EmptyState(title: 'No asset modules for your role', icon: Icons.lock_outline)] : cards,
     );

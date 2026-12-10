@@ -101,6 +101,10 @@ class _VehicleFormState extends State<_VehicleForm> {
             items: const [
               SelectItem('VEHICLES', 'Vehicle'),
               SelectItem('MACHINES', 'Machine (heavy equipment)'),
+              SelectItem('EQUIPMENT', 'Equipment'),
+              SelectItem('ELECTRONICS', 'Electronics'),
+              SelectItem('FURNITURE', 'Furniture'),
+              SelectItem('OTHER_ASSETS', 'Other asset'),
             ],
             onChanged: (x) => setState(() => _category = x!),
           )),

@@ -17,6 +17,7 @@ import 'support/realistic_api.dart';
 const _routes = [
   '/dashboard', '/money', '/assets', '/reports', '/more',
   '/vehicles', '/properties', '/shop', '/project', '/accounts', '/notifications', '/audit',
+  '/ventures', '/ventures/types', '/ventures/v1',
 ];
 
 const _sizes = {

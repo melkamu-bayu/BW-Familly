@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.3.0 — 2026-12-10 (branch `feat/business-ventures-user-admin`)
+
+### Added
+- **Business Ventures** replaces the Gold-Mining Project category: configurable business types (data, not code), businesses with type, location, responsible person, start date, capital, valuation, status, notes and supporting documents; assign, transfer and remove existing assets with full history (no duplicate asset records). The existing Gold-Mining project is preserved and linked to a "Gold Mining Project" business.
+- **Mobile app Business Ventures** (Assets tab > Business ventures): list with search and filters, business types, add/edit business, details with finance, assign/transfer/remove assets, assignment history, and document upload/download/remove. Covered by widget tests and the emulator journey.
+- Asset categories Equipment, Electronics, Furniture and Other assets in the existing asset module (web and mobile form; Equipment segment on mobile).
+- **Super Admin user management**: details, role/status filters, suspend/lift, sign out everywhere, and soft delete with typed e-mail confirmation and reason. Backend guards: no self-deletion, never the last active super admin, super admin only, confirmation required. Deleted identities stay on transactions, assets and audit records.
+- **Audit trail**: actor name and role, module, record name, request id, IP and result on every new entry; refused sensitive operations are recorded; search, module and result filters. The table is append-only at database level (UPDATE/DELETE/TRUNCATE rejected).
+- Migration 0006 (additive; conservative, refusing downgrade). Docs: `docs/BUSINESS_VENTURES_AND_USER_ADMIN.md`.
+
+### Changed
+- Fleet analytics and utilisation count only vehicles and machines.
+- Reports show the PROJECT category as "Business Ventures".
+
 ## 2.2.1 — 2026-12-09 (branch `fix/bw-family-branding`)
 
 ### Fixed

@@ -37,6 +37,12 @@ Interactive docs (generated from the code, always current): `/docs` (Swagger UI)
 | POST | `/api/v1/users` | Create User |
 | POST | `/api/v1/users/{user_id}/reset-password` | Reset Password |
 | POST | `/api/v1/users/{user_id}/unlock` | Unlock User |
+| GET | `/api/v1/users/{user_id}` | User details |
+| POST | `/api/v1/users/{user_id}/suspend` | Suspend user (reason) |
+| POST | `/api/v1/users/{user_id}/unsuspend` | Lift suspension |
+| POST | `/api/v1/users/{user_id}/revoke-sessions` | Sign out everywhere |
+| DELETE | `/api/v1/users/{user_id}` | Soft delete (super admin; `{confirm_email, reason}`) |
+| GET/POST/PATCH | `/api/v1/ventures/...` | Business Ventures, see `BUSINESS_VENTURES_AND_USER_ADMIN.md` |
 
 ### Analytics
 

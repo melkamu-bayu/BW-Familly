@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
@@ -37,5 +39,15 @@ class Api {
 
   static Future<dynamic> patch(String path, [Object? body]) async => (await _dio.patch(path, data: body ?? {})).data;
 
-  static Future<void> delete(String path) async => _dio.delete(path);
+  static Future<void> delete(String path, {Map<String, dynamic>? query}) async => _dio.delete(path, queryParameters: _clean(query));
+
+  /// Multipart upload of one file (field name `file`).
+  static Future<dynamic> upload(String path, Uint8List bytes, String filename) async =>
+      (await _dio.post(path, data: FormData.fromMap({'file': MultipartFile.fromBytes(bytes, filename: filename)}))).data;
+
+  /// Raw bytes of a download (documents).
+  static Future<Uint8List> bytes(String path) async {
+    final r = await _dio.get<List<int>>(path, options: Options(responseType: ResponseType.bytes));
+    return Uint8List.fromList(r.data ?? const []);
+  }
 }

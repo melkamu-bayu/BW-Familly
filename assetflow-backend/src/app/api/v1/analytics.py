@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import require_permission
 from app.models.identity import User
-from app.models.business import BusinessUnit
+from app.models.business import BusinessCategory, BusinessUnit
 from app.models.financial import RevenueTransaction, ExpenseTransaction, RentalTransaction
 from app.models.shop import Product
 from app.schemas.reports import TrendReport, TrendPoint, Insight
@@ -85,7 +85,9 @@ def insights(
 
     # --- Vehicles: highest revenue / highest profit / highest expenses this month ---
     vehicle_units = db.execute(
-        select(BusinessUnit).where(BusinessUnit.unit_type == "vehicle", BusinessUnit.deleted_at.is_(None))
+        select(BusinessUnit).join(BusinessCategory, BusinessCategory.id == BusinessUnit.category_id)
+        .where(BusinessUnit.unit_type == "vehicle", BusinessCategory.code.in_(("VEHICLES", "MACHINES")),
+               BusinessUnit.deleted_at.is_(None))
     ).scalars().all()
 
     if vehicle_units:

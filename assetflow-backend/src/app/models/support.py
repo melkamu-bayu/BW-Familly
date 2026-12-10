@@ -49,3 +49,11 @@ class AuditLog(Base, UUIDPKMixin):
     previous_value: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     new_value: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Context captured at write time (migration 0006); NULL on older rows.
+    actor_name: Mapped[str | None] = mapped_column(String(150))   # kept even if the account is later deleted
+    actor_role: Mapped[str | None] = mapped_column(String(50))
+    module: Mapped[str | None] = mapped_column(String(40))
+    entity_name: Mapped[str | None] = mapped_column(String(200))
+    request_id: Mapped[str | None] = mapped_column(String(64))
+    ip_address: Mapped[str | None] = mapped_column(String(64))
+    result: Mapped[str | None] = mapped_column(String(20))        # success, denied, failed

@@ -7,7 +7,7 @@ import { date, money, num, today, validateAmount } from '../lib/format';
 import type { MaintenanceRecord, Vehicle, VehicleProfitability } from '../lib/types';
 import { Badge, DataTable, Empty, ErrorState, Field, FormError, Loading, Modal, PageHeader, Stat, Tabs } from '../components/ui';
 
-type Cat = 'ALL' | 'VEHICLES' | 'MACHINES';
+type Cat = 'ALL' | 'VEHICLES' | 'MACHINES' | 'EQUIPMENT' | 'ELECTRONICS' | 'FURNITURE' | 'OTHER_ASSETS';
 const STATUSES = ['active', 'maintenance', 'inactive', 'disposed'];
 
 export default function Vehicles() {
@@ -30,11 +30,11 @@ export default function Vehicles() {
   return (
     <>
       <PageHeader
-        title="Vehicles & Machines"
-        subtitle="Fleet and heavy equipment: status, documents, profitability and maintenance."
+        title="Vehicles, Machines & Equipment"
+        subtitle="Vehicles, heavy machines, equipment, electronics, furniture and other assets: status, documents, profitability and maintenance."
         actions={can('vehicles', 'create') && <button className="btn btn-primary" onClick={() => setEditing('new')}>+ Register asset</button>}
       />
-      <Tabs tabs={[{ id: 'ALL', label: 'All' }, { id: 'VEHICLES', label: 'Vehicles' }, { id: 'MACHINES', label: 'Machines' }]} value={cat} onChange={setCat} />
+      <Tabs tabs={[{ id: 'ALL', label: 'All' }, { id: 'VEHICLES', label: 'Vehicles' }, { id: 'MACHINES', label: 'Machines' }, { id: 'EQUIPMENT', label: 'Equipment' }, { id: 'ELECTRONICS', label: 'Electronics' }, { id: 'FURNITURE', label: 'Furniture' }, { id: 'OTHER_ASSETS', label: 'Other' }]} value={cat} onChange={setCat} />
       <div className="card">
         <div className="filters">
           <Field label="Search">{(id) => <input id={id} className="input" placeholder="Name, plate, driver…" value={search} onChange={(e) => setSearch(e.target.value)} />}</Field>
@@ -116,7 +116,7 @@ function VehicleForm({ vehicle, onClose }: { vehicle?: Vehicle; onClose: () => v
       <form id="veh-form" className="form-grid" onSubmit={submit} noValidate>
         {!vehicle && text('name', 'Name / asset number', { max: 150 })}
         {!vehicle && (
-          <Field label="Category">{(id) => <select id={id} className="input" value={f.category} onChange={(e) => set('category', e.target.value)}><option value="VEHICLES">Vehicle</option><option value="MACHINES">Machine (heavy equipment)</option></select>}</Field>
+          <Field label="Category">{(id) => <select id={id} className="input" value={f.category} onChange={(e) => set('category', e.target.value)}><option value="VEHICLES">Vehicle</option><option value="MACHINES">Machine (heavy equipment)</option><option value="EQUIPMENT">Equipment</option><option value="ELECTRONICS">Electronics</option><option value="FURNITURE">Furniture</option><option value="OTHER_ASSETS">Other asset</option></select>}</Field>
         )}
         {text('plate_number', 'Plate number')}
         {text('vehicle_type', 'Type', { hint: 'e.g. truck, excavator' })}

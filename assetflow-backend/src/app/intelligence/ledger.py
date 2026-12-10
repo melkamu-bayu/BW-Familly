@@ -161,7 +161,8 @@ def load_ledger(db: Session, as_of: date | None = None) -> Ledger:
     ).all()
     unit_info = {
         u.id: {"id": str(u.id), "name": u.name, "unit_type": u.unit_type, "status": u.status,
-               "business_code": c.code, "business_name": c.name, "deleted": u.deleted_at is not None}
+               "business_code": c.code, "business_name": c.name, "category_code": c.code,
+               "deleted": u.deleted_at is not None}
         for u, c in units
     }
     rows: list[LedgerRow] = []

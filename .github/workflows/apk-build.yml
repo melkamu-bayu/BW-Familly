@@ -232,6 +232,16 @@ jobs:
           trucks = [v for v in get("/vehicles") if v["name"].startswith("E2E Truck")]
           assert len(trucks) == 1 and trucks[0].get("plate_number") == "E2E-2", trucks
           print("Vehicle registered and edited on the device:", trucks[0]["name"], trucks[0]["plate_number"])
+          ventures = [v for v in get("/ventures?search=E2E%20Coffee") if v["name"].startswith("E2E Coffee")]
+          assert len(ventures) == 1, ventures
+          v = ventures[0]
+          assert v["location"] == "Jimma" and Decimal(str(v["initial_capital"])) == Decimal("500000"), v
+          detail = get("/ventures/" + v["id"])
+          assert [a["asset_id"] for a in detail["assets"]] == [trucks[0]["business_unit_id"]], detail["assets"]
+          audit = get("/audit-logs?module=business_ventures&per_page=200")
+          assert any(a["entity_id"] == v["id"] and a["action"] == "create" and a["actor_role"] == "super_admin" for a in audit), "venture create not audited"
+          assert any(a["entity_id"] == trucks[0]["business_unit_id"] and a["action"] == "assign" for a in audit), "asset assign not audited"
+          print("Business created on the device, truck assigned to it, both audited:", v["name"])
           PY
       - uses: actions/upload-artifact@v4
         if: always()
