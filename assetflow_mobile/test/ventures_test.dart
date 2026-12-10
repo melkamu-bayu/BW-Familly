@@ -145,7 +145,7 @@ void main() {
     await pumpScreen(tester, const VentureTypesScreen(), api);
     expect(find.text('Gold Mining'), findsOneWidget);
     expect(find.text('Software Development'), findsOneWidget);
-    expect(find.text('inactive'), findsOneWidget);
+    expect(find.text('Inactive'), findsOneWidget);
     await tester.tap(find.text('Add type'));
     await _pumpLong(tester);
     await tester.enterText(find.widgetWithText(TextFormField, 'Type name'), 'Coffee Export');
@@ -160,9 +160,13 @@ void main() {
     expect(find.text('Business ventures'), findsOneWidget);
     expect(find.text('Gold mining project'), findsNothing);
     expect(find.textContaining('1 businesses'), findsOneWidget);
+  });
 
+  testWidgets('roles without ventures access keep the gold-mining project card', (tester) async {
+    final api = _api()..on('GET /projects/gold-mining/dashboard', {'name': 'Gold', 'status': 'active', 'net_profit': 1});
     await pumpScreen(tester, const AssetsScreen(), api, user: testUser(role: 'viewer', permissions: ['projects:read']));
     expect(find.text('Business ventures'), findsNothing);
     expect(find.text('Gold mining project'), findsOneWidget);
+    expect(api.calls('GET', '/ventures'), isEmpty);
   });
 }

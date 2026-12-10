@@ -58,21 +58,16 @@ class _VentureDetailScreenState extends ConsumerState<VentureDetailScreen> {
               StatusPill(v.status),
             ]),
             const Gap(12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (final t in [
-                  ('overview', 'Overview'),
-                  ('assets', 'Assets (${v.assets.length})'),
-                  ('history', 'History'),
-                  ('documents', 'Documents (${v.documents.length})'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(label: Text(t.$2), selected: _tab == t.$1, onSelected: (_) => setState(() => _tab = t.$1)),
-                  ),
-              ]),
-            ),
+            // all four sections stay visible (they wrap on narrow phones)
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              for (final t in [
+                ('overview', 'Overview'),
+                ('assets', 'Assets (${v.assets.length})'),
+                ('history', 'History'),
+                ('documents', 'Documents (${v.documents.length})'),
+              ])
+                ChoiceChip(label: Text(t.$2), selected: _tab == t.$1, onSelected: (_) => setState(() => _tab = t.$1)),
+            ]),
             const Gap(12),
             switch (_tab) {
               'assets' => _AssetsTab(venture: v, canManage: canManage),

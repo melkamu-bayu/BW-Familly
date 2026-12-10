@@ -59,7 +59,7 @@ class _VenturesScreenState extends ConsumerState<VenturesScreen> {
                 final id = await openVentureForm(context, types: types);
                 if (id != null && context.mounted) {
                   invalidateVentures(ref);
-                  context.push('/ventures/$id');
+                  GoRouter.maybeOf(context)?.push('/ventures/$id');
                 }
               },
               icon: const Icon(Icons.add),
