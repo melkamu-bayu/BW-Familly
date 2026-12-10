@@ -27,7 +27,7 @@ function Icon({ name }: { name: string }) {
   return <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>{icons[name]}</svg>;
 }
 
-interface NavItem { to: string; label: string; icon: string; perm?: [string, string] }
+interface NavItem { to: string; label: string; icon: string; perm?: [string, string]; hideIf?: [string, string] }
 
 const sections: { title: string; items: NavItem[] }[] = [
   {
@@ -48,10 +48,12 @@ const sections: { title: string; items: NavItem[] }[] = [
   {
     title: 'Assets & Business',
     items: [
-      { to: '/vehicles', label: 'Vehicles & Machines', icon: 'truck', perm: ['vehicles', 'read'] },
+      { to: '/vehicles', label: 'Vehicles, Machines & Equipment', icon: 'truck', perm: ['vehicles', 'read'] },
       { to: '/properties', label: 'Rental Houses', icon: 'home', perm: ['properties', 'read'] },
       { to: '/shop', label: 'Shop & Inventory', icon: 'shop', perm: ['shop', 'read'] },
-      { to: '/project', label: 'Gold-Mining Project', icon: 'pick', perm: ['projects', 'read'] },
+      { to: '/ventures', label: 'Business Ventures', icon: 'pick', perm: ['ventures', 'read'] },
+      // roles without Business Ventures access keep the direct link to the gold-mining project ledger
+      { to: '/project', label: 'Gold-Mining Project', icon: 'pick', perm: ['projects', 'read'], hideIf: ['ventures', 'read'] },
     ],
   },
   {
@@ -91,7 +93,7 @@ export function Layout() {
         </div>
         <nav className="nav" aria-label="Main navigation">
           {sections.map((s) => {
-            const items = s.items.filter((i) => !i.perm || can(i.perm[0], i.perm[1]));
+            const items = s.items.filter((i) => (!i.perm || can(i.perm[0], i.perm[1])) && !(i.hideIf && can(i.hideIf[0], i.hideIf[1])));
             if (!items.length) return null;
             return (
               <div key={s.title}>

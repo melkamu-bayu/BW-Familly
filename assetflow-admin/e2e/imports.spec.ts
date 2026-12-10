@@ -61,7 +61,7 @@ test.describe.serial('Bulk Import Center', () => {
     const pl = await (await request.get(`${API}/reports/profit-loss`, { headers: H, params: { date_from: '2026-09-01', date_to: '2026-11-30' } })).json();
     const shop = pl.by_category.find((c: { label: string }) => /shop/i.test(c.label));
     expect(shop.revenue).toBeGreaterThanOrEqual(105000 + 3250 + 3380);   // paid sales (+ revenue rows on Shops)
-    const project = pl.by_category.find((c: { label: string }) => /project/i.test(c.label));
+    const project = pl.by_category.find((c: { label: string }) => /business ventures/i.test(c.label));   // formerly "Projects"
     expect(project.revenue).toBeGreaterThanOrEqual(385000 + 412500.5);
 
     // The dashboard and reports pages render with the imported data.

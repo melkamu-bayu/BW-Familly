@@ -273,6 +273,19 @@ export interface AdminUser {
   last_login_at: string | null;
   created_at: string | null;
   locked: boolean;
+  status: 'active' | 'inactive' | 'suspended' | 'deleted';
+  suspended_at: string | null;
+  suspension_reason: string | null;
+  deleted_at: string | null;
+}
+
+export interface AdminUserDetail extends AdminUser {
+  active_sessions: number;
+  failed_login_attempts: number;
+  password_changed_at: string | null;
+  deleted_by: string | null;
+  is_self: boolean;
+  recent_activity: { id: string; action: string; module: string | null; entity_type: string; entity_name: string | null; actor_name: string | null; result: string | null; created_at: string; role: 'actor' | 'subject' }[];
 }
 
 export interface AuditEntry {
@@ -285,6 +298,71 @@ export interface AuditEntry {
   previous_value: Record<string, unknown> | null;
   new_value: Record<string, unknown> | null;
   created_at: string;
+  actor_name: string | null;
+  actor_role: string | null;
+  module: string | null;
+  entity_name: string | null;
+  request_id: string | null;
+  ip_address: string | null;
+  result: string | null;
+}
+
+export interface BusinessType {
+  id: string;
+  name: string;
+  description: string | null;
+  active: boolean;
+  sort_order: number;
+  venture_count: number;
+}
+
+export interface VentureSummary {
+  id: string;
+  name: string;
+  business_type_id: string;
+  business_type: string | null;
+  status: 'planning' | 'active' | 'suspended' | 'closed';
+  location: string | null;
+  responsible_person: string | null;
+  start_date: string | null;
+  initial_capital: number | null;
+  current_valuation: number | null;
+  asset_count: number;
+  business_unit_id: string;
+  project_id: string | null;
+  updated_at: string | null;
+}
+
+export interface VentureAsset {
+  asset_id: string;
+  name: string;
+  category_code?: string;
+  category?: string;
+  type?: string | null;
+  identifier?: string | null;
+  status?: string | null;
+  current_value?: number | null;
+  assignment_id?: string;
+  assigned_at?: string;
+  assigned_by?: string | null;
+  unassigned_at?: string | null;
+  unassigned_by?: string | null;
+  end_reason?: string | null;
+  note?: string | null;
+  current_venture?: { venture_id: string; venture_name: string } | null;
+}
+
+export interface VentureDetail extends VentureSummary {
+  business_type_active: boolean;
+  description: string | null;
+  notes: string | null;
+  created_at: string | null;
+  created_by: string | null;
+  assets: VentureAsset[];
+  asset_history: VentureAsset[];
+  finance: { revenue: number; expenses: number; net: number; basis: string };
+  project: { id: string; status: string; initial_investment: number; additional_investment: number } | null;
+  documents: { id: string; filename: string; content_type: string; size_bytes: number; uploaded_at: string; uploaded_by: string | null }[];
 }
 
 export interface Page<T> {
