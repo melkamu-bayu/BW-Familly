@@ -385,3 +385,98 @@ class AuditEntry {
         next = (j['new_value'] as Map?)?.cast<String, dynamic>(),
         createdAt = j['created_at'] ?? '';
 }
+
+// ---------------------------------------------------------------- Business Ventures
+
+class BusinessType {
+  final String id, name;
+  final String? description;
+  final bool active;
+  final int sortOrder, ventureCount;
+  BusinessType.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        name = j['name'] ?? '',
+        description = j['description'],
+        active = j['active'] == true,
+        sortOrder = (j['sort_order'] as num?)?.toInt() ?? 100,
+        ventureCount = (j['venture_count'] as num?)?.toInt() ?? 0;
+}
+
+class VentureSummary {
+  final String id, name, businessTypeId, status, businessUnitId;
+  final String? businessType, location, responsiblePerson, startDate, projectId;
+  final double? initialCapital, currentValuation;
+  final int assetCount;
+  VentureSummary.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        name = j['name'] ?? '',
+        businessTypeId = _s(j['business_type_id']) ?? '',
+        businessType = j['business_type'],
+        status = j['status'] ?? 'active',
+        location = j['location'],
+        responsiblePerson = j['responsible_person'],
+        startDate = _s(j['start_date']),
+        initialCapital = toDoubleOrNull(j['initial_capital']),
+        currentValuation = toDoubleOrNull(j['current_valuation']),
+        assetCount = (j['asset_count'] as num?)?.toInt() ?? 0,
+        businessUnitId = _s(j['business_unit_id']) ?? '',
+        projectId = _s(j['project_id']);
+}
+
+class VentureAsset {
+  final String assetId, name;
+  final String? category, categoryCode, identifier, status, assignmentId, assignedAt, assignedBy, unassignedAt, unassignedBy, endReason, note;
+  final String? currentVentureId, currentVentureName;
+  VentureAsset.fromJson(Map<String, dynamic> j)
+      : assetId = _s(j['asset_id']) ?? '',
+        name = j['name'] ?? '',
+        category = j['category'],
+        categoryCode = j['category_code'],
+        identifier = j['identifier'],
+        status = j['status'],
+        assignmentId = _s(j['assignment_id']),
+        assignedAt = _s(j['assigned_at']),
+        assignedBy = j['assigned_by'],
+        unassignedAt = _s(j['unassigned_at']),
+        unassignedBy = j['unassigned_by'],
+        endReason = j['end_reason'],
+        note = j['note'],
+        currentVentureId = _s((j['current_venture'] as Map?)?['venture_id']),
+        currentVentureName = (j['current_venture'] as Map?)?['venture_name'] as String?;
+}
+
+class VentureDocument {
+  final String id, filename, contentType;
+  final int sizeBytes;
+  final String? uploadedAt, uploadedBy;
+  VentureDocument.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        filename = j['filename'] ?? 'document',
+        contentType = j['content_type'] ?? '',
+        sizeBytes = (j['size_bytes'] as num?)?.toInt() ?? 0,
+        uploadedAt = _s(j['uploaded_at']),
+        uploadedBy = j['uploaded_by'];
+}
+
+class VentureDetail extends VentureSummary {
+  final String? description, notes, createdAt, createdBy;
+  final bool businessTypeActive;
+  final List<VentureAsset> assets, history;
+  final List<VentureDocument> documents;
+  final double revenue, expenses, net;
+  final bool hasProject;
+  VentureDetail.fromJson(Map<String, dynamic> j)
+      : description = j['description'],
+        notes = j['notes'],
+        createdAt = _s(j['created_at']),
+        createdBy = j['created_by'],
+        businessTypeActive = j['business_type_active'] == true,
+        assets = ((j['assets'] as List?) ?? const []).map((e) => VentureAsset.fromJson(e as Map<String, dynamic>)).toList(),
+        history = ((j['asset_history'] as List?) ?? const []).map((e) => VentureAsset.fromJson(e as Map<String, dynamic>)).toList(),
+        documents = ((j['documents'] as List?) ?? const []).map((e) => VentureDocument.fromJson(e as Map<String, dynamic>)).toList(),
+        revenue = toDouble((j['finance'] as Map?)?['revenue']),
+        expenses = toDouble((j['finance'] as Map?)?['expenses']),
+        net = toDouble((j['finance'] as Map?)?['net']),
+        hasProject = j['project'] != null,
+        super.fromJson(j);
+}

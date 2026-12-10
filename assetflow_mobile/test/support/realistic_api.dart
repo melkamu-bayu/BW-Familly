@@ -137,6 +137,12 @@ FakeApi realisticApi() {
       'total': 1,
     })
     ..on('GET /projects/gold-mining/dashboard', {'name': 'Gold mining — Shakiso', 'status': 'active', 'total_investment': 3200000, 'total_expenses': 940000, 'total_revenue': 1350000, 'net_profit': 410000, 'roi': 12.8});
+  // Business Ventures
+  api
+    ..on('GET /ventures/types', ventureTypesFixture)
+    ..on('GET /ventures', [ventureSummaryFixture, {...ventureSummaryFixture, 'id': 'v2', 'name': 'Bishoftu Dairy Cooperative and Livestock Holdings', 'business_type': 'Livestock Farming', 'project_id': null, 'status': 'planning'}])
+    ..on('GET /ventures/v1', ventureDetailFixture)
+    ..on('GET /ventures/assets/available', {'items': availableAssetsFixture, 'categories': []});
   // BW AI Business Intelligence: real API responses (test/fixtures/bi).
   Map<String, dynamic> bi(String n) => jsonDecode(File('test/fixtures/bi/$n.json').readAsStringSync()) as Map<String, dynamic>;
   api
@@ -151,3 +157,47 @@ FakeApi realisticApi() {
   return api;
 }
 
+
+const ventureTypesFixture = [
+  {'id': 't1', 'name': 'Gold Mining', 'description': 'Artisanal and small-scale gold mining.', 'active': true, 'sort_order': 10, 'venture_count': 1},
+  {'id': 't2', 'name': 'Livestock Farming', 'description': 'Cattle, poultry and dairy.', 'active': true, 'sort_order': 30, 'venture_count': 1},
+  {'id': 't3', 'name': 'Software Development', 'description': null, 'active': false, 'sort_order': 50, 'venture_count': 0},
+];
+
+const ventureSummaryFixture = {
+  'id': 'v1', 'name': 'Gold Mining Project', 'business_type_id': 't1', 'business_type': 'Gold Mining', 'status': 'active',
+  'location': 'Shakiso, Guji Zone', 'responsible_person': 'Abebe Kebede', 'start_date': '2025-03-01',
+  'initial_capital': 3200000, 'current_valuation': 4100000, 'asset_count': 2, 'business_unit_id': 'u9', 'project_id': 'p1',
+  'updated_at': '2026-12-09T10:00:00Z',
+};
+
+const ventureDetailFixture = {
+  ...ventureSummaryFixture,
+  'business_type_active': true,
+  'description': 'Existing gold-mining project, linked to Business Ventures.',
+  'notes': 'Licence renewal due in March.',
+  'created_at': '2026-12-09T08:00:00Z',
+  'created_by': 'Owner',
+  'assets': [
+    {'asset_id': 'a1', 'name': 'CAT 320 Excavator', 'category_code': 'MACHINES', 'category': 'Machines', 'identifier': 'EX-3952', 'status': 'active',
+     'assignment_id': 'as1', 'assigned_at': '2026-12-09T09:00:00Z', 'assigned_by': 'Owner'},
+    {'asset_id': 'a2', 'name': 'Honda 7kVA Generator', 'category_code': 'EQUIPMENT', 'category': 'Equipment', 'identifier': null, 'status': 'active',
+     'assignment_id': 'as2', 'assigned_at': '2026-12-09T09:00:00Z', 'assigned_by': 'Owner'},
+  ],
+  'asset_history': [
+    {'asset_id': 'a3', 'name': 'Isuzu FSR', 'category': 'Vehicles', 'assignment_id': 'as0', 'assigned_at': '2026-11-01T09:00:00Z', 'assigned_by': 'Owner',
+     'unassigned_at': '2026-12-01T09:00:00Z', 'unassigned_by': 'Owner', 'end_reason': 'transferred', 'note': 'Moved to the shop'},
+  ],
+  'finance': {'revenue': 1350000, 'expenses': 940000, 'net': 410000, 'basis': 'All recorded transactions'},
+  'project': {'id': 'p1', 'status': 'active', 'initial_investment': 3200000, 'additional_investment': 0},
+  'documents': [
+    {'id': 'd1', 'filename': 'mining-licence-2026.pdf', 'content_type': 'application/pdf', 'size_bytes': 245000, 'uploaded_at': '2026-12-09T09:30:00Z', 'uploaded_by': 'Owner'},
+  ],
+};
+
+const availableAssetsFixture = [
+  {'asset_id': 'a4', 'name': 'Toyota Hilux', 'category_code': 'VEHICLES', 'category': 'Vehicles', 'identifier': 'AA-12345', 'current_venture': null},
+  {'asset_id': 'a3', 'name': 'Isuzu FSR', 'category_code': 'VEHICLES', 'category': 'Vehicles', 'identifier': 'AA-77777',
+   'current_venture': {'venture_id': 'v2', 'venture_name': 'Bishoftu Dairy'}},
+  {'asset_id': 'a1', 'name': 'CAT 320 Excavator', 'category_code': 'MACHINES', 'category': 'Machines', 'current_venture': {'venture_id': 'v1', 'venture_name': 'Gold Mining Project'}},
+];

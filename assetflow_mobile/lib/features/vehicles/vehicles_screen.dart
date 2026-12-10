@@ -10,7 +10,8 @@ import '../../ui/kit.dart';
 import '../../ui/perm.dart';
 import 'vehicle_form.dart';
 
-/// Vehicles & machines (admin web: Vehicles.tsx).
+/// Vehicles, machines and equipment (admin web: Vehicles.tsx). The Equipment
+/// segment shows equipment, electronics, furniture and other assets.
 class VehiclesScreen extends ConsumerStatefulWidget {
   const VehiclesScreen({super.key});
   @override
@@ -43,6 +44,7 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
             ButtonSegment(value: 'ALL', label: Text('All')),
             ButtonSegment(value: 'VEHICLES', label: Text('Vehicles')),
             ButtonSegment(value: 'MACHINES', label: Text('Machines')),
+            ButtonSegment(value: 'OTHER', label: Text('Equipment')),
           ],
           selected: {_cat},
           onSelectionChanged: (s) => setState(() => _cat = s.first),
@@ -54,7 +56,8 @@ class _VehiclesScreenState extends ConsumerState<VehiclesScreen> {
           onRetry: () => ref.invalidate(vehiclesProvider),
           builder: (all) {
             final list = all.where((v) {
-              if (_cat != 'ALL' && v.categoryCode != _cat) return false;
+              if (_cat == 'OTHER' && (v.categoryCode == 'VEHICLES' || v.categoryCode == 'MACHINES')) return false;
+              if (_cat != 'ALL' && _cat != 'OTHER' && v.categoryCode != _cat) return false;
               if (_search.isEmpty) return true;
               return [v.name, v.plateNumber, v.driverName, v.model].any((x) => (x ?? '').toLowerCase().contains(_search));
             }).toList();

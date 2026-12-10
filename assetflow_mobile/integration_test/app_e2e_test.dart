@@ -224,6 +224,41 @@ void main() {
     await tester.pageBack();
     await waitFor(tester, find.text('Rental houses'));
 
+    // 5b. Business Ventures: add a business and assign the asset registered above.
+    final ventureName = 'E2E Coffee $stamp';
+    await tapAndWait(tester, find.text('Business ventures'), find.text('Gold Mining Project'));
+    await tapAndWait(tester, find.text('Add business'), field('Business name'));
+    await type(tester, field('Business name'), ventureName);
+    await type(tester, field('Location'), 'Jimma');
+    await type(tester, field('Initial capital (ETB)'), '500000');
+    await tapSave(tester);
+    await waitGone(tester, field('Business name'));
+    await waitFor(tester, find.text('Assets (0)'));
+    expect(find.text('Jimma'), findsOneWidget, reason: 'location on the detail page');
+    await tapAndWait(tester, find.text('Assets (0)'), filled('Assign assets'));
+    await tapAndWait(tester, filled('Assign assets'), find.text('Search assets…'));
+    await type(tester, find.widgetWithText(TextField, 'Search assets…'), assetName);
+    final pick = find.widgetWithText(CheckboxListTile, assetName);
+    await waitFor(tester, pick);
+    await settleKeyboard(tester);
+    await tester.ensureVisible(pick);
+    await idle(tester, 400);
+    await tester.tap(pick);
+    await idle(tester, 400);
+    await tester.ensureVisible(filled('Assign 1'));
+    await idle(tester, 400);
+    await tester.tap(filled('Assign 1'));
+    await waitFor(tester, find.text('Assets (1)'));
+    await waitFor(tester, find.text(assetName));
+    await tapAndWait(tester, find.text('Documents (0)'), find.text('No documents yet'));
+    expect(filled('Upload document'), findsOneWidget);
+    await idle(tester);
+    await tester.pageBack();
+    await waitFor(tester, find.text(ventureName));
+    await idle(tester);
+    await tester.pageBack();
+    await waitFor(tester, find.text('Rental houses'));
+
     // 6. Reports: P&L and cash flow.
     await tapAndWait(tester, tab('Reports'), find.text('Net profit'));
     await tapAndWait(tester, find.text('Cash'), find.text('Cash in'));

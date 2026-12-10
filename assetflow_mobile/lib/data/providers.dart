@@ -155,3 +155,30 @@ final auditProvider = FutureProvider.autoDispose.family<({List<AuditEntry> items
     total: (data['total'] as num?)?.toInt() ?? 0,
   );
 });
+
+// ---------------------------------------------------------------- Business Ventures
+
+final ventureTypesProvider = FutureProvider.autoDispose<List<BusinessType>>(
+    (ref) async => (await Api.list('/ventures/types')).map(BusinessType.fromJson).toList());
+
+/// Search and filters for the Business Ventures list.
+class VentureQuery {
+  final String search;
+  final String? typeId, status;
+  const VentureQuery({this.search = '', this.typeId, this.status});
+  @override
+  bool operator ==(Object other) => other is VentureQuery && other.search == search && other.typeId == typeId && other.status == status;
+  @override
+  int get hashCode => Object.hash(search, typeId, status);
+}
+
+final venturesProvider = FutureProvider.autoDispose.family<List<VentureSummary>, VentureQuery>((ref, q) async =>
+    (await Api.list('/ventures', query: {'search': q.search, 'type_id': q.typeId, 'status': q.status})).map(VentureSummary.fromJson).toList());
+
+final ventureDetailProvider = FutureProvider.autoDispose.family<VentureDetail, String>(
+    (ref, id) async => VentureDetail.fromJson(await Api.get('/ventures/$id') as Map<String, dynamic>));
+
+final availableAssetsProvider = FutureProvider.autoDispose.family<List<VentureAsset>, String>((ref, search) async {
+  final data = await Api.get('/ventures/assets/available', query: {'search': search});
+  return ((data['items'] as List?) ?? const []).map((e) => VentureAsset.fromJson(e as Map<String, dynamic>)).toList();
+});

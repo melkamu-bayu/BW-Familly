@@ -18,6 +18,8 @@ import 'features/reports/reports_screen.dart';
 import 'features/shop/shop_screen.dart';
 import 'features/transactions/transactions_screen.dart';
 import 'features/vehicles/vehicle_detail_screen.dart';
+import 'features/ventures/venture_detail_screen.dart';
+import 'features/ventures/ventures_screen.dart';
 import 'features/vehicles/vehicles_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'state/auth_provider.dart';
@@ -64,6 +66,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/shop', builder: (_, __) => const ShopScreen()),
       GoRoute(path: '/project', builder: (_, __) => const ProjectScreen()),
+      GoRoute(path: '/ventures', builder: (_, __) => const VenturesScreen()),
+      GoRoute(path: '/ventures/types', builder: (_, __) => const VentureTypesScreen()),
+      GoRoute(path: '/ventures/:id', builder: (_, s) => VentureDetailScreen(ventureId: s.pathParameters['id']!)),
       GoRoute(path: '/accounts', builder: (_, __) => const AccountsScreen()),
       GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
       GoRoute(path: '/audit', builder: (_, __) => const AuditScreen()),
