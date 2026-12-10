@@ -72,12 +72,13 @@ class _Status {
 /// Return from an [FakeApi.onFn] handler to answer with a status code.
 Object fakeStatus(int code, Object? body) => _Status(code, body);
 
-CurrentUser testUser({List<String> permissions = const ['*'], String role = 'super_admin', String fullName = 'Test Owner'}) => CurrentUser(
+CurrentUser testUser({List<String> permissions = const ['*'], String role = 'super_admin', String fullName = 'Test Owner', int idleTimeoutMinutes = 0}) => CurrentUser(
       id: '00000000-0000-0000-0000-000000000001',
       email: 'owner@example.com',
       fullName: fullName,
       role: role,
       permissions: permissions,
+      idleTimeoutMinutes: idleTimeoutMinutes,
     );
 
 /// Installs [api] on the shared client and pumps [screen] as a signed-in

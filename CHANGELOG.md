@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.5.0 — 2026-12-10 (branch `feat/idle-session-timeout`)
+
+### Added
+- **Automatic sign-out after inactivity** (default 15 minutes, `SESSION_IDLE_TIMEOUT_MINUTES`, 0 = off), enforced by the server and by both apps:
+  - server: a session with no user activity for the limit loses access at once and cannot be refreshed; automatic polling and token refreshes do not count as activity; audited as `idle_timeout` (server) or `idle_logout` (app).
+  - admin web and mobile app: keyboard/mouse/touch/scroll count as activity; *Are you still there?* appears one minute before with *Stay signed in* / *Sign out now*; the sign-in screen then explains why. In the app, time in the background counts; records waiting to sync stay on the device.
+
+### Fixed
+- An intermittent backend test failure: the revenue import test built its .xlsx twice and files embed their creation time.
+
 ## 2.4.0 — 2026-12-10 (branch `feat/mobile-admin-session-management`)
 
 ### Added

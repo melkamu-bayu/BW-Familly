@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api_client.dart';
 import '../../core/theme.dart';
 import '../../core/validation/validators.dart';
 import '../../state/auth_provider.dart';
@@ -19,6 +20,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _loading = false;
   bool _obscurePassword = true;
   String? _error;
+
+  /// Why the previous session ended (e.g. inactivity), shown once.
+  final String? _notice = _takeNotice();
+
+  static String? _takeNotice() {
+    final n = ApiClient.instance.signOutNotice;
+    ApiClient.instance.signOutNotice = null;
+    return n;
+  }
 
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -332,6 +342,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
 
+          if (_notice != null && _error == null) ...[
+            const SizedBox(height: 14),
+            Container(
+              key: const ValueKey('signout-notice'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: AppTheme.blue.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                const Icon(Icons.lock_clock_outlined, size: 18, color: AppTheme.blue),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_notice!, style: const TextStyle(color: AppTheme.blue, fontSize: 12.5, fontWeight: FontWeight.w600))),
+              ]),
+            ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 14),
             _buildErrorMessage(),

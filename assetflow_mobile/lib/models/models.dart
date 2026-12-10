@@ -10,6 +10,9 @@ class CurrentUser {
   /// Used only to decide what to *show*; the server enforces every check.
   final List<String> permissions;
 
+  /// Minutes without activity before automatic sign-out (0 = off); set by the server.
+  final int idleTimeoutMinutes;
+
   CurrentUser({
     required this.id,
     required this.email,
@@ -18,6 +21,7 @@ class CurrentUser {
     this.biometricEnabled = false,
     this.pinIsSet = false,
     this.permissions = const [],
+    this.idleTimeoutMinutes = 0,
   });
 
   bool can(String resource, String action) =>
@@ -31,6 +35,7 @@ class CurrentUser {
         biometricEnabled: json['biometric_enabled'] as bool? ?? false,
         pinIsSet: json['pin_is_set'] as bool? ?? false,
         permissions: (json['permissions'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+        idleTimeoutMinutes: (json['idle_timeout_minutes'] as num?)?.toInt() ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
@@ -41,5 +46,6 @@ class CurrentUser {
         'biometric_enabled': biometricEnabled,
         'pin_is_set': pinIsSet,
         'permissions': permissions,
+        'idle_timeout_minutes': idleTimeoutMinutes,
       };
 }

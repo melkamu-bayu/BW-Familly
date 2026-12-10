@@ -139,6 +139,13 @@ class ApiClient {
 
   final _sessionExpired = StreamController<void>.broadcast();
 
+  /// Why the user was signed out (shown once on the sign-in screen).
+  String? signOutNotice;
+
+  /// Marks automatic requests (sync) so the server does not count them as
+  /// user activity for the idle timeout.
+  static final Options backgroundOptions = Options(headers: {'X-Background-Request': '1'});
+
   /// Fires when the refresh token is rejected and the user must sign in again.
   Stream<void> get sessionExpired => _sessionExpired.stream;
 
@@ -208,6 +215,8 @@ class ApiClient {
         final current = await TokenStorage.instance.getRefreshToken();
         return current != null && current != refreshToken ? RefreshOutcome.refreshed : RefreshOutcome.unreachable;
       }
+      final detail = e.response?.data is Map ? (e.response!.data as Map)['detail'] : null;
+      if (detail is String && detail.toLowerCase().contains('inactivity')) signOutNotice = '$detail.';
       return RefreshOutcome.rejected;
     } catch (_) {
       return RefreshOutcome.unreachable;
