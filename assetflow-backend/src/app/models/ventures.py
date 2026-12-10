@@ -23,6 +23,7 @@ class BusinessType(Base, UUIDPKMixin, TimestampMixin):
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=100, server_default="100", nullable=False)
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class BusinessVenture(Base, UUIDPKMixin, TimestampMixin):
@@ -45,6 +46,7 @@ class BusinessVenture(Base, UUIDPKMixin, TimestampMixin):
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active", nullable=False)  # planning, active, suspended, closed
     notes: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class VentureAssetAssignment(Base, UUIDPKMixin):

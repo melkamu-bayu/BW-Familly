@@ -204,6 +204,7 @@ def seed(db: Session) -> None:
         db.add(project_unit)
         db.flush()
         db.add(Project(business_unit_id=project_unit.id, status="planning"))
+        db.flush()   # the session does not autoflush; the venture link below must see this project
 
     # --- Business Ventures: link the project(s) to a Gold Mining venture ---
     from app.models.ventures import BusinessType, BusinessVenture

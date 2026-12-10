@@ -67,6 +67,10 @@ def user_permission_strings(db: Session, user: User) -> list[str]:
     return sorted(f"{r}:{a}" for r, a in rows)
 
 
+# Refused changes to these are recorded in the audit trail.
+SENSITIVE_RESOURCES = {"users": "users", "ventures": "business_ventures", "backup": "backup", "audit": "audit"}
+
+
 def require_permission(resource: str, action: str):
     """
     Usage: Depends(require_permission("revenue", "create"))
@@ -80,6 +84,11 @@ def require_permission(resource: str, action: str):
         db: Session = Depends(get_db),
     ) -> User:
         if not has_permission(db, current_user, resource, action):
+            if resource in SENSITIVE_RESOURCES and action != "read":
+                from app.services.audit_service import log_failure
+                log_failure(user_id=current_user.id, entity_type="permission", entity_id=current_user.id,
+                            action=f"{action}"[:20], reason=f"Not permitted: {action} on {resource}",
+                            module=SENSITIVE_RESOURCES[resource])
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Not permitted: {action} on {resource}",

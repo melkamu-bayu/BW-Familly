@@ -21,6 +21,28 @@ class UserOut(BaseModel):
     last_login_at: datetime | None
     created_at: datetime | None
     locked: bool = False
+    status: str = "active"          # active | inactive | suspended | deleted
+    suspended_at: datetime | None = None
+    suspension_reason: str | None = None
+    deleted_at: datetime | None = None
+
+
+class UserDetail(UserOut):
+    active_sessions: int = 0
+    failed_login_attempts: int = 0
+    password_changed_at: datetime | None = None
+    deleted_by: str | None = None
+    is_self: bool = False
+    recent_activity: list[dict] = []
+
+
+class SuspendIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class DeleteUserIn(BaseModel):
+    confirm_email: str = Field(min_length=3, max_length=150)
+    reason: str = Field(min_length=3, max_length=300)
 
 
 class UserCreate(BaseModel):
@@ -46,6 +68,13 @@ class AuditLogOut(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID | None
     user_email: str | None = None
+    actor_name: str | None = None
+    actor_role: str | None = None
+    module: str | None = None
+    entity_name: str | None = None
+    request_id: str | None = None
+    ip_address: str | None = None
+    result: str | None = None
     entity_type: str
     entity_id: uuid.UUID
     action: str
