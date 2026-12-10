@@ -19,7 +19,15 @@ Additive and data-preserving:
    or erase audit history.
 6. Permissions: ventures:read for manager and accountant (writes: super_admin).
 
-Downgrade removes exactly these additions and restores the category name.
+Downgrade is deliberately conservative:
+- the audit_logs columns and the append-only trigger are KEPT (audit history is
+  never stripped or made editable again); upgrade re-uses them;
+- the users columns are KEPT; suspended accounts are deactivated first so the
+  older code, which does not know about suspension, cannot let them sign in;
+- it REFUSES to run while businesses, asset assignments, documents or
+  admin-created business types exist, instead of silently dropping them;
+- otherwise it removes the venture tables, the new (unused) categories and the
+  ventures permission, and restores the "Projects" category name.
 
 Revision ID: 0006
 Revises: 0005
@@ -149,16 +157,23 @@ def upgrade() -> None:
         WHERE NOT EXISTS (SELECT 1 FROM business_ventures v WHERE v.project_id = p.id OR v.business_unit_id = p.business_unit_id)
     """))
 
-    # Account administration.
-    op.add_column("users", sa.Column("suspended_at", sa.DateTime(timezone=True)))
-    op.add_column("users", sa.Column("suspension_reason", sa.String(300)))
-    op.add_column("users", sa.Column("deleted_by", UUID, sa.ForeignKey("users.id", name="fk_users_deleted_by")))
+    # Account administration (IF NOT EXISTS: a downgrade keeps these columns).
+    op.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ")
+    op.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS suspension_reason VARCHAR(300)")
+    op.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_by UUID")
+    op.execute("""
+        DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_users_deleted_by') THEN
+                ALTER TABLE users ADD CONSTRAINT fk_users_deleted_by FOREIGN KEY (deleted_by) REFERENCES users(id);
+            END IF;
+        END $$
+    """)
 
     # Richer audit context; older rows keep NULLs and are not modified.
     for name, length in AUDIT_COLUMNS:
-        op.add_column("audit_logs", sa.Column(name, sa.String(length)))
-    op.create_index("idx_audit_module", "audit_logs", ["module", "created_at"])
-    op.create_index("idx_audit_user", "audit_logs", ["user_id", "created_at"])
+        op.execute(f"ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS {name} VARCHAR({length})")
+    op.execute("CREATE INDEX IF NOT EXISTS idx_audit_module ON audit_logs (module, created_at)")
+    op.execute("CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_logs (user_id, created_at)")
 
     # Append-only enforcement: the application can only INSERT audit rows.
     op.execute("""
@@ -168,6 +183,8 @@ def upgrade() -> None:
         END;
         $$ LANGUAGE plpgsql
     """)
+    op.execute("DROP TRIGGER IF EXISTS trg_audit_logs_no_update ON audit_logs")
+    op.execute("DROP TRIGGER IF EXISTS trg_audit_logs_no_truncate ON audit_logs")
     op.execute("CREATE TRIGGER trg_audit_logs_no_update BEFORE UPDATE OR DELETE ON audit_logs FOR EACH ROW EXECUTE FUNCTION audit_logs_append_only()")
     op.execute("CREATE TRIGGER trg_audit_logs_no_truncate BEFORE TRUNCATE ON audit_logs FOR EACH STATEMENT EXECUTE FUNCTION audit_logs_append_only()")
 
@@ -178,17 +195,25 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     conn = op.get_bind()
+    # Refuse rather than silently drop what administrators created.
+    blockers = {
+        "businesses other than the migrated project link": "SELECT count(*) FROM business_ventures WHERE project_id IS NULL",
+        "asset assignments": "SELECT count(*) FROM venture_asset_assignments",
+        "venture documents": "SELECT count(*) FROM venture_documents",
+        "admin-created business types": "SELECT count(*) FROM business_types WHERE created_by IS NOT NULL",
+    }
+    found = {k: conn.execute(sa.text(q)).scalar_one() for k, q in blockers.items()}
+    found = {k: n for k, n in found.items() if n}
+    if found:
+        raise RuntimeError("Refusing to downgrade 0006: it would delete " + ", ".join(f"{n} {k}" for k, n in found.items())
+                           + ". Export or remove them deliberately (after a backup) first.")
+
+    # Kept on purpose: audit_logs columns, indexes and the append-only trigger
+    # (audit history must never be stripped or become editable), and the users
+    # columns. Suspended accounts are deactivated so older code cannot let them in.
+    conn.execute(sa.text("UPDATE users SET active = false WHERE suspended_at IS NOT NULL AND active"))
+
     conn.execute(sa.text("DELETE FROM permissions WHERE resource = 'ventures'"))
-    op.execute("DROP TRIGGER IF EXISTS trg_audit_logs_no_truncate ON audit_logs")
-    op.execute("DROP TRIGGER IF EXISTS trg_audit_logs_no_update ON audit_logs")
-    op.execute("DROP FUNCTION IF EXISTS audit_logs_append_only()")
-    op.drop_index("idx_audit_user", table_name="audit_logs")
-    op.drop_index("idx_audit_module", table_name="audit_logs")
-    for name, _ in reversed(AUDIT_COLUMNS):
-        op.drop_column("audit_logs", name)
-    op.drop_column("users", "deleted_by")
-    op.drop_column("users", "suspension_reason")
-    op.drop_column("users", "suspended_at")
     # New asset categories are removed only if nothing uses them.
     for code, _ in NEW_ASSET_CATEGORIES:
         conn.execute(sa.text("DELETE FROM business_categories c WHERE c.code = :c "
