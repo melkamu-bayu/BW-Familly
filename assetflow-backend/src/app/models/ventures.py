@@ -5,7 +5,7 @@ business_units row, and closed assignments are kept as history."""
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, func, text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -64,3 +64,20 @@ class VentureAssetAssignment(Base, UUIDPKMixin):
     unassigned_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     end_reason: Mapped[str | None] = mapped_column(String(20))   # removed, transferred
     note: Mapped[str | None] = mapped_column(String(300))
+
+
+class VentureDocument(Base, UUIDPKMixin):
+    """Supporting document stored in the database (the app container's disk is
+    not persistent). Soft-deleted only, so the record of what was filed stays."""
+    __tablename__ = "venture_documents"
+
+    venture_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("business_ventures.id"), nullable=False, index=True)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    uploaded_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))

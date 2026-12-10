@@ -3,7 +3,8 @@
 Additive and data-preserving:
 
 1. business_types (configurable; seeded with common types), business_ventures,
-   venture_asset_assignments (history kept; one open assignment per asset).
+   venture_asset_assignments (history kept; one open assignment per asset),
+   venture_documents (supporting documents stored in the database).
 2. Category PROJECT is displayed as "Business Ventures" (code unchanged, so
    every existing reference keeps working). The existing project business
    unit(s) are linked to a venture of type "Gold Mining" -- the project, its
@@ -105,6 +106,22 @@ def upgrade() -> None:
     op.create_index("uq_venture_asset_open", "venture_asset_assignments", ["asset_unit_id"], unique=True,
                     postgresql_where=sa.text("unassigned_at IS NULL"))
 
+    op.create_table(
+        "venture_documents",
+        sa.Column("id", UUID, primary_key=True, server_default=NEW_ID),
+        sa.Column("venture_id", UUID, sa.ForeignKey("business_ventures.id"), nullable=False),
+        sa.Column("filename", sa.String(255), nullable=False),
+        sa.Column("content_type", sa.String(100), nullable=False),
+        sa.Column("size_bytes", sa.Integer(), nullable=False),
+        sa.Column("sha256", sa.String(64), nullable=False),
+        sa.Column("content", sa.LargeBinary(), nullable=False),
+        sa.Column("uploaded_by", UUID, sa.ForeignKey("users.id")),
+        sa.Column("uploaded_at", sa.DateTime(timezone=True), nullable=False, server_default=NOW),
+        sa.Column("deleted_at", sa.DateTime(timezone=True)),
+        sa.Column("deleted_by", UUID, sa.ForeignKey("users.id")),
+    )
+    op.create_index("ix_venture_documents_venture_id", "venture_documents", ["venture_id"])
+
     # Seed default business types (editable data, not code).
     for name, desc, order in DEFAULT_TYPES:
         conn.execute(sa.text("INSERT INTO business_types (name, description, sort_order) SELECT :n, :d, :o "
@@ -177,6 +194,8 @@ def downgrade() -> None:
         conn.execute(sa.text("DELETE FROM business_categories c WHERE c.code = :c "
                              "AND NOT EXISTS (SELECT 1 FROM business_units u WHERE u.category_id = c.id)"), {"c": code})
     conn.execute(sa.text("UPDATE business_categories SET name = 'Projects' WHERE code = 'PROJECT'"))
+    op.drop_index("ix_venture_documents_venture_id", table_name="venture_documents")
+    op.drop_table("venture_documents")
     op.drop_index("uq_venture_asset_open", table_name="venture_asset_assignments")
     op.drop_index("ix_venture_asset_venture", table_name="venture_asset_assignments")
     op.drop_table("venture_asset_assignments")

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 class VehicleCreate(BaseModel):
     name: str = Field(min_length=1, max_length=150)  # becomes the business_unit name
-    category: Literal["VEHICLES", "MACHINES"] = "VEHICLES"
+    category: Literal["VEHICLES", "MACHINES", "EQUIPMENT", "ELECTRONICS", "FURNITURE", "OTHER_ASSETS"] = "VEHICLES"
     plate_number: str | None = None
     vehicle_type: str | None = None
     manufacturer: str | None = None
@@ -57,7 +57,7 @@ class VehicleOut(BaseModel):
     registration_expiry: date | None
     purchase_price: float | None
     current_value: float | None
-    category_code: str | None = None  # VEHICLES | MACHINES
+    category_code: str | None = None  # VEHICLES | MACHINES | EQUIPMENT | ELECTRONICS | FURNITURE | OTHER_ASSETS
     category_name: str | None = None
 
 

@@ -107,6 +107,7 @@ def forecasts(ledger: Ledger, horizon: int, business_code: str | None = None) ->
 def utilization_series(ledger: Ledger, business_code: str | None = None) -> dict[str, float]:
     """Monthly % of active vehicles/machines that recorded any revenue."""
     assets = {u["id"] for u in ledger.units if u.get("unit_type") in ("vehicle", "machine") and u.get("status") == "active"
+              and u.get("category_code", "VEHICLES") in ("VEHICLES", "MACHINES")
               and not u.get("deleted") and (not business_code or business_code == "ALL" or u.get("business_code") == business_code)}
     months = ledger.monthly("revenue")
     if not assets or not months:

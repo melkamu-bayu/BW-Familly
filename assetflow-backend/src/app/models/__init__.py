@@ -42,4 +42,4 @@ from app.models.intelligence import (  # noqa: F401
     AIUsage,
 )
 from app.models.imports import ImportBatch  # noqa: E402,F401
-from app.models.ventures import BusinessType, BusinessVenture, VentureAssetAssignment  # noqa: E402,F401
+from app.models.ventures import BusinessType, BusinessVenture, VentureAssetAssignment, VentureDocument  # noqa: E402,F401
