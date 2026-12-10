@@ -352,7 +352,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Row(children: [
                 const Icon(Icons.lock_clock_outlined, size: 18, color: AppTheme.blue),
                 const SizedBox(width: 8),
-                Expanded(child: Text(_notice!, style: const TextStyle(color: AppTheme.blue, fontSize: 12.5, fontWeight: FontWeight.w600))),
+                Expanded(child: Text(_notice, style: const TextStyle(color: AppTheme.blue, fontSize: 12.5, fontWeight: FontWeight.w600))),
               ]),
             ),
           ],
