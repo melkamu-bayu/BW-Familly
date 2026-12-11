@@ -166,12 +166,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
     await TokenStorage.instance.clear();
     await SyncService.instance.stop();
-    try {
-      await LocalDatabase.instance.clearCachedServerData();
-    } catch (_) {
-      // no local database (tests, first run): nothing cached
-    }
     state = const AuthState.unauthenticated();
+    // Cached server data is removed right after; signing out never waits on storage.
+    unawaited(LocalDatabase.instance.clearCachedServerData().then((_) {}, onError: (_) {}));
   }
 
   /// Changes the password; the server signs out every other session.
