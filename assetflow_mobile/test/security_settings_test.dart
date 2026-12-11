@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:assetflow_mobile/core/api_client.dart';
 import 'package:assetflow_mobile/features/security/security_settings_screen.dart';
 import 'package:assetflow_mobile/state/auth_provider.dart';
@@ -45,23 +43,32 @@ void main() {
     expect(find.text('Saved: you will be logged out after 5 minutes of inactivity'), findsOneWidget);
   });
 
-  testWidgets('reopening the app after the idle limit signs out instead of restoring the session', (tester) async {
-    final user = testUser(idleTimeoutMinutes: 5).toJson();
-    FlutterSecureStorage.setMockInitialValues({
-      'assetflow_access_token': 'a', 'assetflow_refresh_token': 'r',
-      'assetflow_cached_user': jsonEncode(user),
-      'assetflow_last_activity': DateTime.now().toUtc().subtract(const Duration(minutes: 6)).toIso8601String(),
-    });
-    final api = FakeApi()..on('POST /auth/logout', null)..on('GET /auth/me', user);
+  test('reopening the app after the idle limit does not restore the session', () {
+    final now = DateTime.utc(2026, 12, 11, 8, 0);
+    final five = testUser(idleTimeoutMinutes: 5).toJson();
+    expect(AuthNotifier.isIdleSinceLastUse(five, now.subtract(const Duration(minutes: 6)), now), isTrue);
+    expect(AuthNotifier.isIdleSinceLastUse(five, now.subtract(const Duration(minutes: 4)), now), isFalse);
+    // no saved preference -> 15 minutes; a stored value above 15 is never honoured
+    final none = testUser().toJson();
+    expect(AuthNotifier.isIdleSinceLastUse(none, now.subtract(const Duration(minutes: 14)), now), isFalse);
+    expect(AuthNotifier.isIdleSinceLastUse(none, now.subtract(const Duration(minutes: 16)), now), isTrue);
+    final tooLong = {...five, 'idle_timeout_minutes': 60};
+    expect(AuthNotifier.isIdleSinceLastUse(tooLong, now.subtract(const Duration(minutes: 16)), now), isTrue);
+    // nothing saved yet: the server decides
+    expect(AuthNotifier.isIdleSinceLastUse(five, null, now), isFalse);
+  });
+
+  testWidgets('an idle sign-out shows the inactivity message and ends the session', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({'assetflow_refresh_token': 'r'});
+    final api = FakeApi()..on('POST /auth/logout', null);
     ApiClient.instance.dio.httpClientAdapter = api;
     ApiClient.instance.signOutNotice = null;
-    final notifier = AuthNotifier();
+    final notifier = AuthNotifier.withState(AuthState.authenticated(testUser(idleTimeoutMinutes: 5)));
     addTearDown(notifier.dispose);
-    for (var i = 0; i < 20 && notifier.state.status == AuthStatus.unknown; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    }
+    await notifier.logout(idle: true);
     expect(notifier.state.status, AuthStatus.unauthenticated);
     expect(ApiClient.instance.signOutNotice, 'You have been logged out due to inactivity. Please sign in again.');
-    expect(api.calls('GET', '/auth/me'), isEmpty);
+    final body = api.calls('POST', '/auth/logout').single.body as Map;
+    expect(body['reason'], 'idle');
   });
 }

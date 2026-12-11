@@ -126,13 +126,20 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   static const idleSignOutMessage = 'You have been logged out due to inactivity. Please sign in again.';
 
-  Future<bool> _idleSinceLastUse() async {
-    final cached = await TokenStorage.instance.getCachedUser();
-    final last = await TokenStorage.instance.getLastActivity();
-    if (cached == null || last == null) return false;
-    final minutes = CurrentUser.fromJson(cached).idleTimeoutMinutes;
-    final limit = minutes > 0 ? minutes : 15;
-    return DateTime.now().toUtc().difference(last.toUtc()) > Duration(minutes: limit);
+  Future<bool> _idleSinceLastUse() async => isIdleSinceLastUse(
+        await TokenStorage.instance.getCachedUser(),
+        await TokenStorage.instance.getLastActivity(),
+        DateTime.now(),
+      );
+
+  /// True when the saved last activity is older than the user's limit
+  /// (default 15 minutes). Unknown activity or profile: let the server decide.
+  @visibleForTesting
+  static bool isIdleSinceLastUse(Map<String, dynamic>? cachedUser, DateTime? lastActivity, DateTime now) {
+    if (cachedUser == null || lastActivity == null) return false;
+    final minutes = CurrentUser.fromJson(cachedUser).idleTimeoutMinutes;
+    final limit = (minutes >= 1 && minutes <= 15) ? minutes : 15;
+    return now.toUtc().difference(lastActivity.toUtc()) > Duration(minutes: limit);
   }
 
   /// The user's 'Log out after inactivity' limit changed (here or on another device).
