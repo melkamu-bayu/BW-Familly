@@ -25,10 +25,25 @@ TOUCH_INTERVAL = timedelta(seconds=60)   # how often last activity is written
 BACKGROUND_HEADER = "x-background-request"   # automatic polling: not user activity
 
 
-def idle_timeout() -> timedelta | None:
+IDLE_MIN, IDLE_MAX = 1, 15                 # minutes; 15 is also the default
+IDLE_OPTIONS = (1, 2, 3, 5, 10, 15)        # offered in the apps (the API accepts any whole minute 1-15)
+
+
+def default_idle_minutes() -> int:
     from app.core.config import settings
-    minutes = settings.SESSION_IDLE_TIMEOUT_MINUTES
-    return timedelta(minutes=minutes) if minutes and minutes > 0 else None
+    return min(max(int(settings.SESSION_IDLE_TIMEOUT_MINUTES or IDLE_MAX), IDLE_MIN), IDLE_MAX)
+
+
+def effective_idle_minutes(user_pref: int | None) -> int:
+    """The user's choice, or the default; never above 15 even if the database says otherwise."""
+    if user_pref is None:
+        return default_idle_minutes()
+    return min(max(int(user_pref), IDLE_MIN), IDLE_MAX)
+
+
+def user_idle_minutes(db: Session, user_id: uuid.UUID) -> int:
+    from app.models.identity import User
+    return effective_idle_minutes(db.execute(select(User.idle_timeout_minutes).where(User.id == user_id)).scalar())
 
 
 def last_activity(row: RefreshToken) -> datetime:
@@ -36,9 +51,8 @@ def last_activity(row: RefreshToken) -> datetime:
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
-def is_idle(row: RefreshToken) -> bool:
-    limit = idle_timeout()
-    return limit is not None and now() - last_activity(row) > limit
+def is_idle(row: RefreshToken, minutes: int) -> bool:
+    return now() - last_activity(row) > timedelta(minutes=minutes)
 
 
 def now() -> datetime:
@@ -60,12 +74,16 @@ def active_session_rows(db: Session, user_id: uuid.UUID, session_id: uuid.UUID |
     if session_id is not None:
         stmt = stmt.where(RefreshToken.session_id == session_id)
     rows = db.execute(stmt.order_by(RefreshToken.created_at.desc())).scalars().all()
+    if not rows:
+        return rows
     # Idle sessions are over even before anything revokes them: the newest token
-    # of a session carries its last activity.
+    # of a session carries its last activity. The user's own limit applies to
+    # every one of their sessions, each measured on its own activity.
+    minutes = user_idle_minutes(db, user_id)
     newest: dict = {}
     for r in rows:
         newest.setdefault(r.session_id, r)
-    idle = {sid for sid, r in newest.items() if is_idle(r)}
+    idle = {sid for sid, r in newest.items() if is_idle(r, minutes)}
     return [r for r in rows if r.session_id not in idle]
 
 

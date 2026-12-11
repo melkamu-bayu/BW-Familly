@@ -84,7 +84,7 @@ def main() -> int:
     with engine.begin() as conn:
         versions = [r[0] for r in conn.execute(text("SELECT version_num FROM alembic_version"))]
         print("recorded revision:", versions)
-        if versions in (["0001"], ["0002"], ["0003"], ["0004"], ["0005"], ["0006"], ["0007"]):
+        if versions in (["0001"], ["0002"], ["0003"], ["0004"], ["0005"], ["0006"], ["0007"], ["0008"]):
             print("Already on committed history; nothing to adopt.")
             return 0
         if versions != [UNRECORDED_REVISION]:
