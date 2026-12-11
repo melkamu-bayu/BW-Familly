@@ -1,8 +1,8 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './lib/queryClient';
 import { AuthProvider, useAuth } from './lib/auth';
-import { ApiError } from './lib/api';
 import { Loading, ToastProvider } from './components/ui';
 import { Layout } from './components/Layout';
 import Login from './pages/Login';
@@ -23,15 +23,6 @@ const Audit = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Audit
 const Backup = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Backup })));
 const Profile = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Profile })));
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 15_000,
-      refetchOnWindowFocus: false,
-      retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,
-    },
-  },
-});
 
 function Guard({ perm, children }: { perm?: [string, string]; children: ReactNode }) {
   const { can } = useAuth();

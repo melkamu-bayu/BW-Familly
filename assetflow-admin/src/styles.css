@@ -211,6 +211,9 @@ table.table { width: 100%; border-collapse: collapse; }
 .line-items .li { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 8px; align-items: end; }
 
 /* ---------- Active sessions ---------- */
+.idle-setting { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2, #f8fafc); }
+.idle-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.idle-row .field { flex: 0 1 260px; margin: 0; }
 .session-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .session { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .session.current { border-color: var(--brand); background: var(--brand-50); }
