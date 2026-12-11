@@ -65,7 +65,8 @@ void main() {
     ApiClient.instance.signOutNotice = null;
     final notifier = AuthNotifier.withState(AuthState.authenticated(testUser(idleTimeoutMinutes: 5)));
     addTearDown(notifier.dispose);
-    await notifier.logout(idle: true);
+    // the HTTP client needs real time (the widget test clock is fake)
+    await tester.runAsync(() => notifier.logout(idle: true));
     expect(notifier.state.status, AuthStatus.unauthenticated);
     expect(ApiClient.instance.signOutNotice, 'You have been logged out due to inactivity. Please sign in again.');
     final body = api.calls('POST', '/auth/logout').single.body as Map;
