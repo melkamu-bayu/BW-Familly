@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.6.0 — 2026-12-11 (branch `feat/user-idle-timeout-setting`)
+
+### Added
+- **Log out after inactivity** is a per-user setting: 1, 2, 3, 5, 10 or 15 minutes (the API accepts any whole minute 1-15; default and maximum 15). Set it in the admin web (My Account > Security & Active Sessions) or the app (More > Automatic logout); it is saved to the account (migration 0008, CHECK 1-15) and applies at once to all the user's sessions, each measured on its own activity.
+- Warning *Your session is about to expire due to inactivity.* with *Continue Session*, one minute before (30 seconds for a 1-minute limit); after the limit: *You have been logged out due to inactivity. Please sign in again.*
+- Changes made on one device reach the others with the next activity heartbeat (within a minute of use).
+
+### Fixed
+- Active Sessions showed the hosting platform's internal proxy IP (10.0.250.1) instead of the device's; the forwarded-address chain is now read from the right, skipping internal proxies.
+- Admin web: cached server data is cleared from memory on every sign-out.
+- Mobile: reopening the app (also offline) after the idle limit no longer restores the session; on sign-out, cached server data is removed from the phone; records recorded offline upload only for the user who recorded them.
+
 ## 2.5.0 — 2026-12-10 (branch `feat/idle-session-timeout`)
 
 ### Added

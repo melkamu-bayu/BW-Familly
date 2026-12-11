@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import String, Boolean, ForeignKey, UniqueConstraint, DateTime, Text, Integer, Index
+from sqlalchemy import String, Boolean, ForeignKey, UniqueConstraint, DateTime, Text, Integer, Index, SmallInteger
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,6 +54,8 @@ class User(Base, UUIDPKMixin, TimestampMixin, SoftDeleteMixin):
     # cannot authenticate; deletion is soft so history keeps its identity.
     suspended_at: Mapped[DateTime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     suspension_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Chosen automatic sign-out after inactivity (1-15 minutes); NULL = default (15).
+    idle_timeout_minutes: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     deleted_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
 
     role: Mapped["Role"] = relationship(back_populates="users", foreign_keys=[role_id])

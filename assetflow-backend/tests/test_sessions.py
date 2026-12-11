@@ -279,3 +279,95 @@ def test_cors_allows_the_background_header(client):
         "Access-Control-Request-Headers": "authorization,x-background-request"})
     assert r.status_code == 200, r.text
     assert "x-background-request" in r.headers.get("access-control-allow-headers", "").lower()
+
+
+# ---------------------------------------------------------------- user-chosen idle timeout
+
+def test_idle_setting_defaults_to_15_minutes(client, make_user):
+    h, _ = make_user("viewer")
+    s = client.get("/api/v1/auth/me/security", headers=h).json()
+    assert s == {"idle_timeout_minutes": 15, "is_default": True, "default": 15, "min": 1, "max": 15, "options": [1, 2, 3, 5, 10, 15]}
+    assert client.get("/api/v1/auth/me", headers=h).json()["idle_timeout_minutes"] == 15
+
+
+@pytest.mark.parametrize("bad", [0, -1, 16, 60, 1000, 5.5, "5", None, True])
+def test_idle_setting_rejects_values_outside_1_to_15(client, make_user, bad):
+    h, _ = make_user("viewer")
+    r = client.put("/api/v1/auth/me/security", headers=h, json={"idle_timeout_minutes": bad})
+    assert r.status_code == 422, (bad, r.text)
+    assert client.get("/api/v1/auth/me/security", headers=h).json()["idle_timeout_minutes"] == 15
+
+
+def test_idle_setting_cannot_bypass_the_maximum_in_the_database(client):
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.exc import IntegrityError
+
+    from tests.conftest import TEST_DB
+    engine = create_engine(TEST_DB)
+    try:
+        with pytest.raises(IntegrityError):
+            with engine.begin() as conn:
+                conn.execute(text("UPDATE users SET idle_timeout_minutes = 30"))
+    finally:
+        engine.dispose()
+
+
+def test_idle_setting_is_saved_and_shared_by_all_devices(client, admin, three_devices):
+    user, d = three_devices
+    r = client.put("/api/v1/auth/me/security", headers=d["laptop"][0], json={"idle_timeout_minutes": 3})
+    assert r.status_code == 200 and r.json()["idle_timeout_minutes"] == 3 and r.json()["is_default"] is False
+    # the mobile app sees it on its next heartbeat or sign-in
+    assert client.post("/api/v1/auth/activity", headers=d["app"][0]).json() == {"idle_timeout_minutes": 3}
+    assert client.get("/api/v1/auth/me", headers=d["phone"][0]).json()["idle_timeout_minutes"] == 3
+    # changed from the app, seen on the web
+    client.put("/api/v1/auth/me/security", headers=d["app"][0], json={"idle_timeout_minutes": 10})
+    assert client.get("/api/v1/auth/me/security", headers=d["laptop"][0]).json()["idle_timeout_minutes"] == 10
+    logs = client.get("/api/v1/audit-logs", headers=admin, params={"user_id": user["id"], "action": "idle_setting_change"}).json()["items"]
+    assert {(a["previous_value"]["idle_timeout_minutes"], a["new_value"]["idle_timeout_minutes"]) for a in logs} == {(15, 3), (3, 10)}
+
+
+def test_chosen_timeout_applies_to_existing_sessions_each_on_its_own_activity(client, three_devices):
+    _, d = three_devices
+    sids = {k: _sessions(client, v[0])["current_session_id"] for k, v in d.items()}
+    client.put("/api/v1/auth/me/security", headers=d["laptop"][0], json={"idle_timeout_minutes": 2})
+    _set_last_activity(sids["phone"], 3)      # idle longer than the new 2-minute limit
+    _set_last_activity(sids["app"], 1)        # within it
+    assert client.get("/api/v1/auth/me", headers=d["phone"][0]).status_code == 401
+    r = client.post("/api/v1/auth/refresh", json={"refresh_token": d["phone"][1]["refresh_token"]})
+    assert r.status_code == 401 and r.json()["detail"] == "You have been logged out due to inactivity. Please sign in again."
+    # an idle device never signs out an active one
+    assert client.get("/api/v1/auth/me", headers=d["app"][0]).status_code == 200
+    assert client.get("/api/v1/auth/me", headers=d["laptop"][0]).status_code == 200
+
+
+def test_one_minute_timeout(client, three_devices):
+    _, d = three_devices
+    client.put("/api/v1/auth/me/security", headers=d["laptop"][0], json={"idle_timeout_minutes": 1})
+    sid = _sessions(client, d["laptop"][0])["current_session_id"]
+    _set_last_activity(sid, 2)
+    assert client.get("/api/v1/auth/me", headers=d["laptop"][0]).status_code == 401
+
+
+def test_users_cannot_change_each_others_setting(client, make_user):
+    a, _ = make_user("viewer")
+    b, b_user = make_user("viewer")
+    client.put("/api/v1/auth/me/security", headers=a, json={"idle_timeout_minutes": 2})
+    assert client.get("/api/v1/auth/me/security", headers=b).json()["idle_timeout_minutes"] == 15
+    assert client.put("/api/v1/auth/me/security", json={"idle_timeout_minutes": 2}).status_code == 401
+
+
+# ---------------------------------------------------------------- client IP behind the hosting proxies
+
+@pytest.mark.parametrize("xff,expected", [
+    ("196.188.1.10, 10.0.250.1", "196.188.1.10"),            # edge, then internal ingress: the device, not the proxy
+    ("6.6.6.6, 196.188.1.10, 10.0.250.1", "196.188.1.10"),   # forged left-most entry is ignored
+    ("196.188.1.10", "196.188.1.10"),
+    ("10.1.2.3, 10.0.250.1", "10.1.2.3"),                    # all internal: the left-most is the device
+    ("garbage, 196.188.1.10", "196.188.1.10"),
+])
+def test_client_ip_skips_internal_proxies(xff, expected):
+    from types import SimpleNamespace
+
+    from app.core.audit_context import client_ip
+    req = SimpleNamespace(headers={"x-forwarded-for": xff}, client=SimpleNamespace(host="10.0.250.9"))
+    assert client_ip(req) == expected

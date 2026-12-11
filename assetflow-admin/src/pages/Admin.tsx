@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, download, request } from '../lib/api';
+import { api, download, request, publishIdleLimit } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { errorText, useAction } from '../lib/hooks';
 import { dateTime, humanize, validatePassword } from '../lib/format';
@@ -410,6 +410,56 @@ export function Profile() {
   );
 }
 
+interface SecuritySettings {
+  idle_timeout_minutes: number;
+  is_default: boolean;
+  default: number;
+  min: number;
+  max: number;
+  options: number[];
+}
+
+/** Automatic Logout After Inactivity: saved to the account, shared with the mobile app. */
+function IdleTimeoutSetting() {
+  const q = useQuery({ queryKey: ['my-security'], queryFn: () => api.get<SecuritySettings>('/auth/me/security') });
+  const [choice, setChoice] = useState<number | null>(null);
+  const save = useAction((minutes: number) => api.put<SecuritySettings>('/auth/me/security', { idle_timeout_minutes: minutes }),
+    { invalidate: [['my-security']] });
+  const toast = useToast();
+  const current = q.data?.idle_timeout_minutes;
+  const selected = choice ?? current ?? 15;
+  const label = (m: number) => `${m} minute${m === 1 ? '' : 's'}`;
+  return (
+    <div className="idle-setting" aria-labelledby="idle-title">
+      <h3 id="idle-title" style={{ margin: '0 0 4px', fontSize: 15 }}>Automatic Logout After Inactivity</h3>
+      <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>Automatically sign out when your account has been inactive for the selected period. Applies to all your devices, web and mobile.</p>
+      {q.isLoading ? <Loading rows={1} /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : q.data && (
+        <>
+          <div className="idle-row">
+            <Field label="Log out after inactivity">{(id) => (
+              <select id={id} className="input" value={selected} disabled={save.isPending} onChange={(e) => setChoice(Number(e.target.value))}>
+                {[...new Set([...q.data.options, q.data.idle_timeout_minutes])].sort((a, b) => a - b).map((m) => (
+                  <option key={m} value={m}>{label(m)}{m === q.data.default ? ' (default)' : ''}</option>
+                ))}
+              </select>
+            )}</Field>
+            <button className="btn btn-primary" disabled={save.isPending || selected === current}
+              onClick={() => save.mutate(selected, {
+                onSuccess: (r) => { setChoice(null); publishIdleLimit(r.idle_timeout_minutes); toast(`Saved: you will be logged out after ${label(r.idle_timeout_minutes)} of inactivity`, 'success'); },
+              })}>
+              {save.isPending ? <span className="spinner" /> : 'Save'}
+            </button>
+          </div>
+          <FormError error={errorText(save.error)} />
+          <p className="muted" style={{ margin: '6px 0 0', fontSize: 13 }} data-testid="idle-current">
+            Current setting: <strong>{label(q.data.idle_timeout_minutes)}</strong>{q.data.is_default ? ' (default)' : ''}. Maximum {q.data.max} minutes.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 interface MySession {
   id: string;
   current: boolean;
@@ -451,6 +501,8 @@ function ActiveSessions() {
         </div>
       </div>
       <div className="card-body">
+        <IdleTimeoutSetting />
+        <h3 style={{ margin: '18px 0 10px', fontSize: 15 }}>Signed-in sessions</h3>
         {q.isLoading ? <Loading rows={3} /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !items.length ? (
           <Empty title="No active sessions found">Sign out and sign in again to start a tracked session.</Empty>
         ) : (

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 
 import '../core/api_client.dart';
+import '../core/local_db.dart';
 import '../core/secure_storage.dart';
 import '../core/sync_service.dart';
 import '../models/models.dart';
@@ -60,12 +61,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = const AuthState.unauthenticated();
       return;
     }
+    // Reopening the app must not revive a session that went idle, even offline
+    // (the server enforces the same limit when it can be reached).
+    if (await _idleSinceLastUse()) {
+      await logout(idle: true);
+      return;
+    }
     try {
       final response = await ApiClient.instance.dio.get('/auth/me');
       final json = response.data as Map<String, dynamic>;
       await TokenStorage.instance.saveCachedUser(json);
       state = AuthState.authenticated(CurrentUser.fromJson(json));
-      SyncService.instance.start();
+      SyncService.instance.start(userId: state.user!.id);
     } on DioException catch (e) {
       // Only a rejected session means "sign in again". Being offline (or the
       // server being briefly down) must not log the user out: open with the
@@ -74,7 +81,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final cached = rejected ? null : await TokenStorage.instance.getCachedUser();
       if (cached != null) {
         state = AuthState.authenticated(CurrentUser.fromJson(cached));
-        SyncService.instance.start();
+        SyncService.instance.start(userId: state.user!.id);
       } else {
         await TokenStorage.instance.clear();
         state = const AuthState.unauthenticated();
@@ -101,7 +108,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final json = meResponse.data as Map<String, dynamic>;
       await TokenStorage.instance.saveCachedUser(json);
       state = AuthState.authenticated(CurrentUser.fromJson(json));
-      SyncService.instance.start();
+      await TokenStorage.instance.saveLastActivity(DateTime.now());
+      SyncService.instance.start(userId: state.user!.id);
       return null; // no error
     } on DioException catch (e) {
       final status = e.response?.statusCode;
@@ -116,13 +124,38 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  static const idleSignOutMessage = 'You have been logged out due to inactivity. Please sign in again.';
+
+  Future<bool> _idleSinceLastUse() async => isIdleSinceLastUse(
+        await TokenStorage.instance.getCachedUser(),
+        await TokenStorage.instance.getLastActivity(),
+        DateTime.now(),
+      );
+
+  /// True when the saved last activity is older than the user's limit
+  /// (default 15 minutes). Unknown activity or profile: let the server decide.
+  @visibleForTesting
+  static bool isIdleSinceLastUse(Map<String, dynamic>? cachedUser, DateTime? lastActivity, DateTime now) {
+    if (cachedUser == null || lastActivity == null) return false;
+    final minutes = CurrentUser.fromJson(cachedUser).idleTimeoutMinutes;
+    final limit = (minutes >= 1 && minutes <= 15) ? minutes : 15;
+    return now.toUtc().difference(lastActivity.toUtc()) > Duration(minutes: limit);
+  }
+
+  /// The user's 'Log out after inactivity' limit changed (here or on another device).
+  Future<void> updateIdleMinutes(int minutes) async {
+    final u = state.user;
+    if (u == null || state.status != AuthStatus.authenticated || minutes == u.idleTimeoutMinutes) return;
+    final json = {...u.toJson(), 'idle_timeout_minutes': minutes};
+    state = AuthState.authenticated(CurrentUser.fromJson(json));
+    await TokenStorage.instance.saveCachedUser(json);
+  }
+
   /// Ends the session on the server. [idle]: automatic sign-out after inactivity.
-  /// Records waiting to sync stay on the device and upload after the next sign-in.
+  /// Cached server data is removed from the phone; records recorded offline and
+  /// not yet uploaded stay and upload when the same user signs in again.
   Future<void> logout({bool idle = false}) async {
-    if (idle) {
-      final minutes = state.user?.idleTimeoutMinutes ?? 0;
-      ApiClient.instance.signOutNotice = 'You were signed out after $minutes minutes of inactivity.';
-    }
+    if (idle) ApiClient.instance.signOutNotice = idleSignOutMessage;
     final refreshToken = await TokenStorage.instance.getRefreshToken();
     if (refreshToken != null) {
       try {
@@ -134,6 +167,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await TokenStorage.instance.clear();
     await SyncService.instance.stop();
     state = const AuthState.unauthenticated();
+    // Cached server data is removed right after; signing out never waits on storage.
+    unawaited(LocalDatabase.instance.clearCachedServerData().then((_) {}, onError: (_) {}));
   }
 
   /// Changes the password; the server signs out every other session.

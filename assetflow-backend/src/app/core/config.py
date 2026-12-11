@@ -42,8 +42,9 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
-    # A signed-in session that sees no user activity for this long is signed out
-    # (server-enforced; the apps also sign out and warn a minute before). 0 disables.
+    # Default automatic sign-out after inactivity, for users who have not chosen
+    # their own (1-15 minutes, see app.services.sessions.IDLE_MIN/IDLE_MAX).
+    # Values outside 1-15 are clamped: 15 minutes is the maximum.
     SESSION_IDLE_TIMEOUT_MINUTES: int = 15
 
     # --- Brute-force protection ---

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, onSessionExpired, refreshSession, request, tokens } from './api';
+import { queryClient } from './queryClient';
 import type { CurrentUser } from './types';
 
 interface AuthContextValue {
@@ -39,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!cancelled) setStatus('anonymous');
     })();
     const off = onSessionExpired(() => {
+      queryClient.clear();
       setUser(null);
       setStatus('anonymous');
     });
@@ -71,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     tokens.clear();
+    queryClient.clear();   // no data of this session stays in memory
     setUser(null);
     setStatus('anonymous');
   }, []);

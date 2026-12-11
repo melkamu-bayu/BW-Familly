@@ -216,7 +216,7 @@ class ApiClient {
         return current != null && current != refreshToken ? RefreshOutcome.refreshed : RefreshOutcome.unreachable;
       }
       final detail = e.response?.data is Map ? (e.response!.data as Map)['detail'] : null;
-      if (detail is String && detail.toLowerCase().contains('inactivity')) signOutNotice = '$detail.';
+      if (detail is String && detail.toLowerCase().contains('inactivity')) signOutNotice = detail;
       return RefreshOutcome.rejected;
     } catch (_) {
       return RefreshOutcome.unreachable;

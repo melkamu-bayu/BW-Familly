@@ -37,25 +37,26 @@ void main() {
   testWidgets('warns one minute before the idle limit and signs out at the limit', (tester) async {
     final container = await _pump(tester, _api());
     await tester.pump(const Duration(minutes: 13, seconds: 59));
-    expect(find.text('Are you still there?'), findsNothing);
+    expect(find.text('Your session is about to expire due to inactivity.'), findsNothing);
     await tester.pump(const Duration(seconds: 2));
-    expect(find.text('Are you still there?'), findsOneWidget);
+    expect(find.text('Your session is about to expire due to inactivity.'), findsOneWidget);
     expect(find.textContaining('signed out in'), findsOneWidget);
+    expect(find.text('Continue Session'), findsOneWidget);
     expect(container.read(authProvider).status, AuthStatus.authenticated);
     await tester.pump(const Duration(seconds: 61));
     await tester.pump(const Duration(milliseconds: 100));
     expect(container.read(authProvider).status, AuthStatus.unauthenticated);
-    expect(ApiClient.instance.signOutNotice, 'You were signed out after 15 minutes of inactivity.');
-    expect(find.text('Are you still there?'), findsNothing);
+    expect(ApiClient.instance.signOutNotice, 'You have been logged out due to inactivity. Please sign in again.');
+    expect(find.text('Your session is about to expire due to inactivity.'), findsNothing);
   });
 
-  testWidgets('"Stay signed in" keeps the session and tells the server', (tester) async {
+  testWidgets('"Continue Session" keeps the session and tells the server', (tester) async {
     final api = _api();
     final container = await _pump(tester, api);
     await tester.pump(const Duration(minutes: 14, seconds: 10));
-    await tester.tap(find.text('Stay signed in'));
+    await tester.tap(find.text('Continue Session'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Are you still there?'), findsNothing);
+    expect(find.text('Your session is about to expire due to inactivity.'), findsNothing);
     expect(api.calls('POST', '/auth/activity'), isNotEmpty);
     await tester.pump(const Duration(minutes: 10));
     expect(container.read(authProvider).status, AuthStatus.authenticated);
@@ -68,7 +69,7 @@ void main() {
       await tester.tap(find.text('Home screen'));
     }
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Are you still there?'), findsNothing);
+    expect(find.text('Your session is about to expire due to inactivity.'), findsNothing);
     expect(container.read(authProvider).status, AuthStatus.authenticated);
   });
 
@@ -81,10 +82,31 @@ void main() {
     expect(container.read(authProvider).status, AuthStatus.unauthenticated);
   });
 
-  testWidgets('no automatic sign-out when the server disables it', (tester) async {
-    final container = await _pump(tester, _api(), idleMinutes: 0);
-    await tester.pump(const Duration(minutes: 30));
-    expect(find.text('Are you still there?'), findsNothing);
-    expect(container.read(authProvider).status, AuthStatus.authenticated);
+  testWidgets('a 1-minute limit warns 30 seconds before', (tester) async {
+    final container = await _pump(tester, _api(), idleMinutes: 1);
+    await tester.pump(const Duration(seconds: 25));
+    expect(find.text('Your session is about to expire due to inactivity.'), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('Your session is about to expire due to inactivity.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(container.read(authProvider).status, AuthStatus.unauthenticated);
+  });
+
+  testWidgets('a limit changed on the web reaches the app with the next heartbeat', (tester) async {
+    final api = FakeApi()
+      ..on('POST /auth/activity', {'idle_timeout_minutes': 2})
+      ..on('POST /auth/logout', null);
+    final container = await _pump(tester, api);   // starts with 15
+    await tester.pump(const Duration(seconds: 61));
+    await tester.tap(find.text('Home screen'));   // activity -> heartbeat
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(container.read(authProvider).user!.idleTimeoutMinutes, 2);
+    await tester.pump(const Duration(minutes: 1, seconds: 2));
+    expect(find.text('Your session is about to expire due to inactivity.'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(container.read(authProvider).status, AuthStatus.unauthenticated);
   });
 }
+

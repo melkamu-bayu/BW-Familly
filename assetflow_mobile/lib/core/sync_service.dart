@@ -36,7 +36,11 @@ class SyncService {
   bool _running = false;
   Timer? _retryTimer;
 
-  void start() {
+  /// The signed-in user; queued records of another user are not uploaded.
+  String? currentUserId;
+
+  void start({String? userId}) {
+    currentUserId = userId;
     _connectivitySub ??= Connectivity().onConnectivityChanged.listen((results) {
       final isOnline = results.any((r) => r != ConnectivityResult.none);
       if (isOnline) pushOutbox();
@@ -45,6 +49,7 @@ class SyncService {
   }
 
   Future<void> stop() async {
+    currentUserId = null;
     _retryTimer?.cancel();
     _retryTimer = null;
     await _connectivitySub?.cancel();
@@ -75,6 +80,10 @@ class SyncService {
   }
 
   Future<void> _drain() async {
+    final owner = await LocalDatabase.instance.getMeta('outbox_owner');
+    if (owner != null && owner.isNotEmpty && owner != currentUserId) {
+      return;   // recorded by another user: kept until they sign in again
+    }
     while (true) {
       final batch = await OutboxRepository.instance.pendingEntries(limit: batchSize);
       if (batch.isEmpty) break;

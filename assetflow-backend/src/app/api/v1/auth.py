@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError
+from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -37,6 +38,8 @@ from app.schemas.security import (
 )
 from app.services import sessions
 from app.services.audit_service import log_action
+
+IDLE_MESSAGE = "You have been logged out due to inactivity. Please sign in again."
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -89,7 +92,7 @@ def current_user_payload(db: Session, user: User) -> CurrentUser:
         biometric_enabled=bool(user.biometric_enabled),
         pin_is_set=user.pin_hash is not None,
         permissions=user_permission_strings(db, user),
-        idle_timeout_minutes=settings.SESSION_IDLE_TIMEOUT_MINUTES if settings.SESSION_IDLE_TIMEOUT_MINUTES > 0 else 0,
+        idle_timeout_minutes=sessions.effective_idle_minutes(user.idle_timeout_minutes),
     )
 
 
@@ -186,13 +189,13 @@ def refresh(payload: RefreshRequest, request: Request, db: Session = Depends(get
     if user is None or not user.can_authenticate:
         raise HTTPException(status_code=401, detail="User not found or inactive")
 
-    if stored.session_id is not None and sessions.is_idle(stored):
+    idle_minutes = sessions.effective_idle_minutes(user.idle_timeout_minutes)
+    if stored.session_id is not None and sessions.is_idle(stored, idle_minutes):
         stored.revoked = True
         log_action(db, user_id=user.id, entity_type="session", entity_id=stored.session_id, action="idle_timeout",
-                   new_value={"idle_minutes": settings.SESSION_IDLE_TIMEOUT_MINUTES,
-                              "last_activity": sessions.last_activity(stored).isoformat()})
+                   new_value={"idle_minutes": idle_minutes, "last_activity": sessions.last_activity(stored).isoformat()})
         db.commit()
-        raise HTTPException(status_code=401, detail=f"Signed out after {settings.SESSION_IDLE_TIMEOUT_MINUTES} minutes of inactivity")
+        raise HTTPException(status_code=401, detail=IDLE_MESSAGE)
 
     stored.revoked = True
     tokens = _issue_tokens(db, user, request, session_id=stored.session_id or stored.id,
@@ -232,8 +235,41 @@ def logout(payload: LogoutRequest, request: Request, db: Session = Depends(get_d
 def activity(request: Request, current_user: User = Depends(get_current_user)):
     """Heartbeat sent by the apps while the user is active (typing, clicking,
     scrolling) so reading a page counts as activity. Authentication itself
-    records the activity; this returns the idle limit."""
-    return {"idle_timeout_minutes": settings.SESSION_IDLE_TIMEOUT_MINUTES if settings.SESSION_IDLE_TIMEOUT_MINUTES > 0 else 0}
+    records the activity. Returns the user's current limit, so a change made on
+    another device reaches this one within a minute of use."""
+    return {"idle_timeout_minutes": sessions.effective_idle_minutes(current_user.idle_timeout_minutes)}
+
+
+class IdleSetting(BaseModel):
+    # strict: 5.5, "5", true and null are refused, not coerced
+    idle_timeout_minutes: StrictInt = Field(ge=sessions.IDLE_MIN, le=sessions.IDLE_MAX)
+
+
+def _security_out(user: User) -> dict:
+    return {"idle_timeout_minutes": sessions.effective_idle_minutes(user.idle_timeout_minutes),
+            "is_default": user.idle_timeout_minutes is None, "default": sessions.default_idle_minutes(),
+            "min": sessions.IDLE_MIN, "max": sessions.IDLE_MAX, "options": list(sessions.IDLE_OPTIONS)}
+
+
+@router.get("/me/security")
+def my_security(current_user: User = Depends(get_current_user)):
+    return _security_out(current_user)
+
+
+@router.put("/me/security")
+def update_my_security(payload: IdleSetting, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Saves 'Log out after inactivity' for the signed-in user. It applies at once
+    to every session of the user (web and mobile), new and existing."""
+    sessions.rate_limit(f"security:{current_user.id}")
+    previous = sessions.effective_idle_minutes(current_user.idle_timeout_minutes)
+    user = db.get(User, current_user.id)
+    user.idle_timeout_minutes = payload.idle_timeout_minutes
+    if previous != payload.idle_timeout_minutes:
+        log_action(db, user_id=user.id, entity_type="user", entity_id=user.id, action="idle_setting_change",
+                   entity_name=f"{user.full_name} <{user.email}>",
+                   previous_value={"idle_timeout_minutes": previous}, new_value={"idle_timeout_minutes": payload.idle_timeout_minutes})
+    db.commit()
+    return _security_out(user)
 
 
 def _current_sid(request: Request) -> uuid.UUID | None:

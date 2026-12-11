@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import 'local_db.dart';
+import 'sync_service.dart';
 
 class OutboxEntry {
   final String id;
@@ -56,6 +57,13 @@ class OutboxRepository {
     final id = _uuid.v4();
 
     final enrichedPayload = {...payload, 'idempotency_key': idempotencyKey};
+
+    // Queued records belong to the person who recorded them: they upload only
+    // when that user is signed in, never under someone else's account.
+    final owner = SyncService.instance.currentUserId;
+    if (owner != null && await pendingCount() == 0) {
+      await LocalDatabase.instance.setMeta('outbox_owner', owner);
+    }
 
     await db.insert('outbox', {
       'id': id,

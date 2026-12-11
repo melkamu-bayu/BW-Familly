@@ -75,6 +75,19 @@ export function takeSignoutNotice(): string | null {
   }
 }
 
+export const IDLE_SIGNOUT_MESSAGE = 'You have been logged out due to inactivity. Please sign in again.';
+
+/** The user's 'Log out after inactivity' limit, shared by the timer and the settings form. */
+type IdleListener = (minutes: number) => void;
+const idleListeners = new Set<IdleListener>();
+export function publishIdleLimit(minutes: number): void {
+  for (const l of idleListeners) l(minutes);
+}
+export function onIdleLimit(listener: IdleListener): () => void {
+  idleListeners.add(listener);
+  return () => idleListeners.delete(listener);
+}
+
 /** Called when the session can no longer be refreshed (user must sign in). */
 export function onSessionExpired(listener: () => void): () => void {
   sessionListeners.add(listener);
@@ -119,7 +132,7 @@ async function doRefresh(): Promise<boolean> {
       // e.g. "Signed out after 15 minutes of inactivity" (server-side idle timeout)
       try {
         const detail = ((await res.json()) as { detail?: unknown }).detail;
-        if (typeof detail === 'string' && /inactivity/i.test(detail)) setSignoutNotice(`${detail}.`);
+        if (typeof detail === 'string' && /inactivity/i.test(detail)) setSignoutNotice(detail);
       } catch { /* non-JSON */ }
     }
     if (!res || !res.ok) return false;
@@ -223,6 +236,7 @@ export const api = {
   get: <T>(path: string, query?: Query, opts?: { background?: boolean }) => request<T>(path, { query, ...opts }),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
+  put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
   del: <T>(path: string, body?: unknown, query?: Query) => request<T>(path, { method: 'DELETE', body, query }),
 };
 

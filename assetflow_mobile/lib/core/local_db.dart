@@ -71,6 +71,17 @@ class LocalDatabase {
     );
   }
 
+  /// Removes server data cached for offline reading (sign-out). Records the user
+  /// recorded offline and has not uploaded yet (outbox) are kept.
+  Future<void> clearCachedServerData() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('cached_revenue');
+      await txn.delete('cached_expense');
+      await txn.delete('sync_meta', where: 'key <> ?', whereArgs: ['outbox_owner']);
+    });
+  }
+
   Future<String?> getMeta(String key) async {
     final db = await database;
     final rows = await db.query('sync_meta', where: 'key = ?', whereArgs: [key]);
