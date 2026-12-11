@@ -77,9 +77,16 @@ class MoreScreen extends ConsumerWidget {
           child: Column(children: [
             const SyncStatusTile(),
             ListTile(
+              leading: const Icon(Icons.timer_outlined, color: AppTheme.blue),
+              title: const Text('Automatic logout'),
+              subtitle: Text('After ${user?.idleTimeoutMinutes ?? 15} minute${(user?.idleTimeoutMinutes ?? 15) == 1 ? '' : 's'} of inactivity'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/security'),
+            ),
+            ListTile(
               leading: const Icon(Icons.password_outlined, color: AppTheme.blue),
               title: const Text('Change password'),
-              subtitle: const Text('Signs you out on other devices'),
+              subtitle: const Text('Signs you out on your other devices'),
               onTap: () => showChangePasswordDialog(context, ref),
             ),
             ListTile(

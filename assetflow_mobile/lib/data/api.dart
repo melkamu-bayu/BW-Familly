@@ -38,6 +38,7 @@ class Api {
   static Future<dynamic> post(String path, [Object? body]) async => (await _dio.post(path, data: body ?? {})).data;
 
   static Future<dynamic> patch(String path, [Object? body]) async => (await _dio.patch(path, data: body ?? {})).data;
+  static Future<dynamic> put(String path, [Object? body]) async => (await _dio.put(path, data: body ?? {})).data;
 
   static Future<void> delete(String path, {Map<String, dynamic>? query}) async => _dio.delete(path, queryParameters: _clean(query));
 

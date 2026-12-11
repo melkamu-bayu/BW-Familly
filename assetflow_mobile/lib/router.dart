@@ -17,6 +17,7 @@ import 'features/reports/reports_screen.dart';
 import 'features/shop/shop_screen.dart';
 import 'features/transactions/transactions_screen.dart';
 import 'features/vehicles/vehicle_detail_screen.dart';
+import 'features/security/security_settings_screen.dart';
 import 'features/ventures/venture_detail_screen.dart';
 import 'features/ventures/ventures_screen.dart';
 import 'features/vehicles/vehicles_screen.dart';
@@ -66,6 +67,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/shop', builder: (_, __) => const ShopScreen()),
       // the gold-mining project ledger is retired; old links open Business Ventures
       GoRoute(path: '/project', redirect: (_, __) => '/ventures'),
+      GoRoute(path: '/security', builder: (_, __) => const SecuritySettingsScreen()),
       GoRoute(path: '/ventures', builder: (_, __) => const VenturesScreen()),
       GoRoute(path: '/ventures/types', builder: (_, __) => const VentureTypesScreen()),
       GoRoute(path: '/ventures/:id', builder: (_, s) => VentureDetailScreen(ventureId: s.pathParameters['id']!)),

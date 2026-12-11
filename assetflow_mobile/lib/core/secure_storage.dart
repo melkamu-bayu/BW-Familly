@@ -15,6 +15,16 @@ class TokenStorage {
   static const _accessKey = 'assetflow_access_token';
   static const _refreshKey = 'assetflow_refresh_token';
   static const _userKey = 'assetflow_cached_user';
+  static const _activityKey = 'assetflow_last_activity';
+
+  /// Time of the user's last interaction, so reopening the app cannot revive a
+  /// session that went idle (also when offline, where the server cannot say so).
+  Future<void> saveLastActivity(DateTime at) => _storage.write(key: _activityKey, value: at.toUtc().toIso8601String());
+
+  Future<DateTime?> getLastActivity() async {
+    final raw = await _storage.read(key: _activityKey);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
 
   Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
     await _storage.write(key: _accessKey, value: accessToken);
@@ -43,5 +53,6 @@ class TokenStorage {
     await _storage.delete(key: _accessKey);
     await _storage.delete(key: _refreshKey);
     await _storage.delete(key: _userKey);
+    await _storage.delete(key: _activityKey);
   }
 }
